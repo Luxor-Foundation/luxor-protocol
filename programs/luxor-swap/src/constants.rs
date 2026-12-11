@@ -1,0 +1,106 @@
+//! Protocol constants. Nothing here can be changed after deployment except by a program upgrade.
+//! (There is no admin and no `update_config` any more.)
+
+/// Denominator for rates (matches `curve::FEE_RATE_DENOMINATOR_VALUE`).
+pub const RATE_DENOMINATOR: u64 = 1_000_000;
+
+/// 20 % of the staking rewards stay staked as the "fee principal"; the yield they
+/// produce is paid in SOL to the treasury contributors. Fixed.
+pub const FEE_TREASURY_RATE: u64 = 200_000;
+
+/// Hard cap of LXR in the treasury vault (9 decimals).
+pub const MAX_LXR_TREASURY: u64 = 5_000_000 * 1_000_000_000;
+
+/// Smallest piece the Stake program lets us split off an active stake (minimum delegation).
+pub const MIN_STAKE_SPLIT: u64 = 1_000_000_000;
+
+/// Price oracle bands, in basis points below the oracle price.
+/// A buyback swap is chunked: at most `BUYBACK_MAX_POOL_BPS` of the pool's SOL reserve per swap,
+/// so its own price impact stays inside `BUYBACK_DEVIATION_BPS`.
+pub const BUYBACK_DEVIATION_BPS: u128 = 300; // 3 % under the impact-adjusted TWAP expectation
+pub const BUYBACK_MAX_POOL_BPS: u128 = 400; // 4 % of the pool's SOL reserve
+pub const BPS_DENOMINATOR: u128 = 10_000;
+
+// ---- Eligibility: SOL swapped against LXR and still staked (`UserStakeInfo.total_staked_sol`) ----
+#[cfg(not(feature = "devnet"))]
+pub const MIN_SWAPPED_TO_CONTRIBUTE: u64 = 3_000_000_000; //   3 SOL: add LXR to the treasury
+#[cfg(not(feature = "devnet"))]
+pub const MIN_SWAPPED_TO_PROPOSE_BLACKLIST: u64 = 5_000_000_000; //   5 SOL: blacklist proposals and votes
+#[cfg(not(feature = "devnet"))]
+pub const MIN_SWAPPED_TO_VOTE_VALIDATOR: u64 = 100_000_000_000; // 100 SOL: validator votes
+// Devnet: much smaller so the flows can be tried with little test SOL.
+#[cfg(feature = "devnet")]
+pub const MIN_SWAPPED_TO_CONTRIBUTE: u64 = 2_000_000_000;
+#[cfg(feature = "devnet")]
+pub const MIN_SWAPPED_TO_PROPOSE_BLACKLIST: u64 = 1_500_000_000;
+#[cfg(feature = "devnet")]
+pub const MIN_SWAPPED_TO_VOTE_VALIDATOR: u64 = 10_000_000_000;
+
+/// Swapped SOL a position needs to take part in the rewards of the ownerless stake (see `BonusState`).
+#[cfg(not(feature = "devnet"))]
+pub const MIN_SWAPPED_FOR_BONUS: u64 = 10_000_000_000; // 10 SOL
+#[cfg(feature = "devnet")]
+pub const MIN_SWAPPED_FOR_BONUS: u64 = 5_000_000_000;
+
+/// Smallest single treasury contribution (dust guard), 9 decimals.
+pub const MIN_CONTRIBUTION_LXR: u64 = 10_000 * 1_000_000_000;
+
+/// Of the old admin stake account (blacklisted users' shares) this much goes to the refund reserve
+/// (as orphan principal + reserve debt, refilled by `refill_reserve`); the rest becomes reward shares
+/// of the wallet that owns the admin stake account.
+#[cfg(not(feature = "devnet"))]
+pub const ADMIN_STAKE_TO_RESERVE: u64 = 20_000_000_000; // 20 SOL
+#[cfg(feature = "devnet")]
+pub const ADMIN_STAKE_TO_RESERVE: u64 = 2_000_000_000; // 2 SOL
+
+// ---- Blacklist vote (cartel protection) ----
+pub const PPM: u128 = 1_000_000;
+/// One wallet counts at most this share of the total stake (snapshot at proposal start).
+pub const WEIGHT_CAP_PPM: u128 = 250_000; // 25 %
+/// Votes cast must reach this share of the snapshot stake (target excluded).
+pub const QUORUM_PPM: u128 = 400_000; // 40 %
+/// Distinct wallets that must vote yes.
+pub const MIN_YES_VOTERS: u32 = 5;
+/// Nay-votes from this share of the voting wallets (by count) cancel the proposal.
+pub const VETO_BY_COUNT_PPM: u128 = 150_000; // 15 %
+/// The target must have sold at least this share of its LXR basis to be proposed.
+pub const MIN_SOLD_PPM: u32 = 100_000; // 10 %
+/// At most this share of all reward shares may be handed over per epoch.
+pub const EPOCH_MOVE_CAP_PPM: u128 = 100_000; // 10 %
+
+#[cfg(not(feature = "devnet"))]
+pub const VOTE_PERIOD_SECS: i64 = 5 * 24 * 3600;
+#[cfg(not(feature = "devnet"))]
+pub const EXEC_TIMELOCK_SECS: i64 = 6 * 24 * 3600;
+#[cfg(not(feature = "devnet"))]
+pub const CLAIM_GRACE_SECS: i64 = 30 * 24 * 3600;
+#[cfg(not(feature = "devnet"))]
+pub const EXEC_WINDOW_SECS: i64 = 7 * 24 * 3600;
+#[cfg(not(feature = "devnet"))]
+pub const PROPOSAL_COOLDOWN_SECS: i64 = 30 * 24 * 3600;
+#[cfg(not(feature = "devnet"))]
+pub const BLACKLIST_BOND: u64 = 1_000_000_000; // 1 SOL
+// Devnet: long enough for real testers (the `fastgov` feature restores second-scale values for the
+// automatic tests, which cannot wait a day).
+#[cfg(all(feature = "devnet", not(feature = "fastgov")))]
+pub const VOTE_PERIOD_SECS: i64 = 24 * 3600;
+#[cfg(all(feature = "devnet", not(feature = "fastgov")))]
+pub const EXEC_TIMELOCK_SECS: i64 = 600;
+#[cfg(all(feature = "devnet", not(feature = "fastgov")))]
+pub const CLAIM_GRACE_SECS: i64 = 24 * 3600;
+#[cfg(all(feature = "devnet", not(feature = "fastgov")))]
+pub const EXEC_WINDOW_SECS: i64 = 24 * 3600;
+#[cfg(all(feature = "devnet", not(feature = "fastgov")))]
+pub const PROPOSAL_COOLDOWN_SECS: i64 = 3600;
+#[cfg(all(feature = "devnet", feature = "fastgov"))]
+pub const VOTE_PERIOD_SECS: i64 = 60;
+#[cfg(all(feature = "devnet", feature = "fastgov"))]
+pub const EXEC_TIMELOCK_SECS: i64 = 60;
+#[cfg(all(feature = "devnet", feature = "fastgov"))]
+pub const CLAIM_GRACE_SECS: i64 = 120;
+#[cfg(all(feature = "devnet", feature = "fastgov"))]
+pub const EXEC_WINDOW_SECS: i64 = 600;
+#[cfg(all(feature = "devnet", feature = "fastgov"))]
+pub const PROPOSAL_COOLDOWN_SECS: i64 = 120;
+#[cfg(feature = "devnet")]
+pub const BLACKLIST_BOND: u64 = 100_000_000; // 0.1 SOL

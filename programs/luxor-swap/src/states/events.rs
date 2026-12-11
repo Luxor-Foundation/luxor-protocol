@@ -1,0 +1,249 @@
+use anchor_lang::prelude::*;
+
+//
+// ──────────────────────────────────────────────────────────────────────────────
+// Events: Emitted for off-chain indexers/clients to track protocol state changes
+// ──────────────────────────────────────────────────────────────────────────────
+//
+
+/// Emitted once when the global configuration is initialized.
+///
+/// Captures all critical addresses and tunable parameters at genesis so
+/// indexers/frontends can cache protocol settings without re-reading accounts.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct GlobalConfigInitialized {
+    /// Protocol admin pubkey (may later be updated).
+    pub admin: Pubkey,
+    /// Canonical LUXOR mint.
+    pub luxor_mint: Pubkey,
+    /// Treasury LXR vault (protocol-owned).
+    pub lxr_treasury_vault: Pubkey,
+    /// Rewards LXR vault (pays user redemptions).
+    pub lxr_reward_vault: Pubkey,
+    /// Stake account PDA (owned by Stake program).
+    pub stake_account: Pubkey,
+    /// Chosen validator vote account for delegation.
+    pub vote_account: Pubkey,
+    /// Aggregate staking state account.
+    pub stake_info: Pubkey,
+    /// Early-bird bonus rate applied to purchases (denominated against a common fee denominator).
+    pub bonus_rate: u64,
+    /// Maximum stake count threshold where bonus still applies.
+    pub max_stake_count_to_get_bonus: u64,
+    /// Minimum LXR allowed per swap/purchase.
+    pub min_swap_amount: u64,
+    /// Maximum LXR allowed per swap/purchase.
+    pub max_swap_amount: u64,
+    /// Treasury fee rate applied to certain flows (e.g., buybacks).
+    pub fee_treasury_rate: u64,
+    /// Global switch to enable purchasing.
+    pub purchase_enabled: bool,
+    /// Global switch to enable redemption.
+    pub redeem_enabled: bool,
+    /// Initial LXR allocation reference used in pricing/scaling logic.
+    pub initial_lxr_allocation_vault: u64,
+}
+
+/// Emitted whenever configuration parameters are modified via `update_config`.
+///
+/// Useful for tracking governance/admin actions that change economic parameters.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ConfigUpdated {
+    /// Current admin (may be the same or newly set).
+    pub admin: Pubkey,
+    /// New minimum swap/purchase amount.
+    pub min_swap_amount: u64,
+    /// New maximum swap/purchase amount.
+    pub max_swap_amount: u64,
+    /// Updated treasury fee rate.
+    pub fee_treasury_rate: u64,
+    /// Whether purchasing is enabled after the update.
+    pub purchase_enabled: bool,
+    /// Whether redemption is enabled after the update.
+    pub redeem_enabled: bool,
+}
+
+/// Emitted when a user buys LXR through the regular purchase path.
+///
+/// Encodes the exact SOL paid and LXR received for auditing/analytics.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct LxrPurchased {
+    /// The user who performed the purchase.
+    pub purchaser: Pubkey,
+    /// SOL paid (in lamports).
+    pub sol_amount: u64,
+    /// LXR received (base units).
+    pub lxr_amount: u64,
+}
+
+/// Emitted when an admin records a manual purchase on behalf of a user.
+///
+/// Used for backfills/adjustments where pricing was handled externally.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ManualLxrPurchased {
+    /// Beneficiary user for whom the manual purchase is recorded.
+    pub purchaser: Pubkey,
+    /// SOL counted as spent (in lamports).
+    pub sol_amount: u64,
+    /// LXR credited (base units).
+    pub lxr_amount: u64,
+}
+
+/// Emitted after executing a buyback using accrued SOL stake rewards.
+///
+/// Shows SOL consumed, LXR acquired, and protocol fee routed to treasury.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct BuybackExecuted {
+    /// Total SOL rewards used for this buyback (before fee), in lamports.
+    pub sol_amount: u64,
+    /// LXR acquired from the market (base units).
+    pub lxr_bought: u64,
+    /// Fee portion of SOL sent to treasury (in lamports).
+    pub fee_to_treasury: u64,
+}
+
+/// Emitted when a user redeems their LXR rewards.
+///
+/// Includes both the amount collected and any forfeiture applied due to
+/// holdings falling below recorded base holdings.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct RewardsCollected {
+    /// The user who claimed rewards.
+    pub collector: Pubkey,
+    /// LXR paid out to the user (base units).
+    pub lxr_collected: u64,
+    /// LXR forfeited to treasury due to shortfall vs base holdings (base units).
+    pub lxr_forfeited: u64,
+}
+
+/// Emitted when a user is blacklisted, forfeiting their pending rewards.
+//// Their staked SOL is transferred to the admin's stake account.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct UserBlacklisted {
+    /// The user who was blacklisted.
+    pub user: Pubkey,
+    /// LXR forfeited to treasury due to blacklisting (base units).
+    pub sol_blacklisted: u64,
+}
+
+/// Emitted when a user sells LXR through `sell_with_refund`.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct LxrSoldWithRefund {
+    /// The seller.
+    pub user: Pubkey,
+    /// LXR sold into the pool (base units).
+    pub lxr_sold: u64,
+    /// SOL (lamports) originally paid for the sold share of the position.
+    pub sol_basis: u64,
+    /// Part of it priced at the Raydium pool (the refundable basis).
+    pub sol_fair: u64,
+    /// SOL (lamports) received from the pool.
+    pub sol_received: u64,
+    /// SOL (lamports) refunded from the SOL treasury at once.
+    pub sol_refunded: u64,
+    /// SOL (lamports) put into the refund queue (ticket).
+    pub sol_queued: u64,
+}
+
+/// Emitted when a piece of orphan principal is moved into the SOL reserve.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ReserveRefilled {
+    /// Lamports moved into the reserve.
+    pub amount: u64,
+    /// Remaining reserve debt.
+    pub debt_after: u64,
+    /// Remaining orphan principal.
+    pub orphan_after: u64,
+    /// Part of the refill that was assigned to the refund queue.
+    pub released_to_queue: u64,
+}
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct RefundTicketCreated {
+    pub owner: Pubkey,
+    pub id: u64,
+    /// Lamports owed (the part of the refund the reserve could not pay at once).
+    pub amount: u64,
+    /// Start of the ticket on the queue's number line.
+    pub start: u64,
+}
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct RefundTicketPaid {
+    pub owner: Pubkey,
+    pub id: u64,
+    pub amount: u64,
+    pub remaining: u64,
+}
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ReserveToppedUp {
+    pub donor: Pubkey,
+    pub amount: u64,
+    /// Part assigned to waiting tickets.
+    pub released_to_queue: u64,
+}
+
+/// Emitted by the one-time handover of the old admin stake account.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct AdminStakeClaimed {
+    pub owner: Pubkey,
+    /// Shares that became orphan principal and reserve debt.
+    pub to_reserve: u64,
+    /// Shares that became reward shares of the wallet.
+    pub to_wallet: u64,
+    /// Open LXR rewards that were booked to the wallet's position.
+    pub lxr_rewards_moved: u64,
+}
+
+/// A user added LXR to the treasury.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct TreasuryContributed {
+    pub owner: Pubkey,
+    pub amount: u64,
+    /// The contributor's claim (unsold contributed LXR) after this contribution.
+    pub claim_effective: u64,
+    pub contributed_total: u64,
+}
+
+/// A contributor claimed earned SOL.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ProviderRewardsClaimed {
+    pub owner: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct BlacklistProposed { pub target: Pubkey, pub proposer: Pubkey, pub case_id: u64, pub sold_ppm: u32 }
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct BlacklistVoted { pub target: Pubkey, pub voter: Pubkey, pub case_id: u64, pub support: bool, pub weight: u64 }
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct BlacklistFinalized { pub target: Pubkey, pub case_id: u64, pub passed: bool, pub quorum: bool }
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct BlacklistExecuted { pub target: Pubkey, pub case_id: u64, pub moved_shares: u64 }
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct BlacklistSharesClaimed { pub target: Pubkey, pub voter: Pubkey, pub case_id: u64, pub shares: u64 }

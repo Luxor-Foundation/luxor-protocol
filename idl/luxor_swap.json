@@ -1,0 +1,4322 @@
+{
+  "address": "5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD",
+  "metadata": {
+    "name": "luxor_swap",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Anchor program for LXR buying and SOL staking"
+  },
+  "instructions": [
+    {
+      "name": "buyback",
+      "discriminator": [
+        106,
+        117,
+        64,
+        30,
+        56,
+        69,
+        7,
+        45
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "Anyone. Pays fees and the split account's rent, receives that rent back in step 3."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "buyback_plan",
+          "writable": true
+        },
+        {
+          "name": "stake_pda",
+          "writable": true
+        },
+        {
+          "name": "stake_split_pda",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_reward_vault",
+          "writable": true
+        },
+        {
+          "name": "provider_vault",
+          "docs": [
+            "WSOL vault that holds the contributors' SOL until they claim it."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_0_account",
+          "docs": [
+            "The program's own WSOL account: receives the withdrawn rewards and is the swap input."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_1_account",
+          "docs": [
+            "The program's own LXR account: receives the swap output."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_0_vault",
+          "writable": true
+        },
+        {
+          "name": "token_1_vault",
+          "writable": true
+        },
+        {
+          "name": "vault_0_mint"
+        },
+        {
+          "name": "vault_1_mint"
+        },
+        {
+          "name": "pool_state",
+          "writable": true
+        },
+        {
+          "name": "raydium_authority"
+        },
+        {
+          "name": "amm_config"
+        },
+        {
+          "name": "observation_state",
+          "writable": true
+        },
+        {
+          "name": "raydium_cpmm_program"
+        },
+        {
+          "name": "stake_program"
+        },
+        {
+          "name": "clock"
+        },
+        {
+          "name": "stake_history"
+        },
+        {
+          "name": "stake_config"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "bonus_state",
+          "writable": true
+        },
+        {
+          "name": "reserve_state"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "stake_deposits",
+      "docs": [
+        "Fold newly deposited (un-delegated) SOL into the main stake without",
+        "unstaking. Two steps, ~1 epoch apart (delegate \u2192 merge); callable by the",
+        "admin or the dedicated keeper key. See `StakeDeposits`."
+      ],
+      "discriminator": [
+        125,
+        61,
+        223,
+        121,
+        71,
+        101,
+        147,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "Anyone: pays the fees and fronts the transient account's rent for a moment (it is paid back)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "vote_account"
+        },
+        {
+          "name": "stake_pda",
+          "writable": true
+        },
+        {
+          "name": "auto_stake_state",
+          "docs": [
+            "Which transient account is in use and what it received."
+          ],
+          "writable": true
+        },
+        {
+          "name": "deposit_stake_pda",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "stake_program"
+        },
+        {
+          "name": "clock"
+        },
+        {
+          "name": "stake_history"
+        },
+        {
+          "name": "stake_config"
+        },
+        {
+          "name": "rent"
+        },
+        {
+          "name": "epoch_rewards"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "redeem",
+      "discriminator": [
+        184,
+        12,
+        86,
+        149,
+        70,
+        196,
+        97,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "User claiming rewards (payer for ATA creation if needed)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config",
+          "docs": [
+            "Global protocol configuration."
+          ]
+        },
+        {
+          "name": "user_stake_info",
+          "docs": [
+            "Per-user staking record (derived by USER_STAKE_INFO_SEED + owner)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "share_adjust",
+          "docs": [
+            "Reward shares handed in/out (blacklist, one-time admin stake transfer). Created on first use."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Program authority PDA (acts as token authority for vault transfers).",
+            ""
+          ]
+        },
+        {
+          "name": "stake_info",
+          "docs": [
+            "Global staking aggregates and reward indices."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "docs": [
+            "Protocol LXR treasury vault (receives forfeited rewards)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "docs": [
+            "LXR rewards vault (pays out user redemptions)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_mint",
+          "docs": [
+            "Canonical LXR mint."
+          ]
+        },
+        {
+          "name": "owner_lxr_token",
+          "docs": [
+            "User's LXR ATA; created on demand to receive rewards."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "docs": [
+            "SPL Token-2022 interface program."
+          ]
+        },
+        {
+          "name": "associated_token_program",
+          "docs": [
+            "Associated Token Program (for ATA init)."
+          ]
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "System Program (for rent/ATA)."
+          ]
+        },
+        {
+          "name": "bonus_state",
+          "docs": [
+            "Rewards of the ownerless stake (see `BonusState`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "refill_reserve",
+      "docs": [
+        "Move orphan principal (stake of refunded, exited users) back into the SOL",
+        "reserve, in pieces of at least 1 SOL. Permissionless, one step per call."
+      ],
+      "discriminator": [
+        36,
+        104,
+        230,
+        72,
+        159,
+        100,
+        16,
+        246
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "Anyone: pays the fees and the rent of the split account, gets the rent back."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "queue_state",
+          "docs": [
+            "Refund queue: the money that arrives is assigned to waiting tickets first."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "stake_pda",
+          "writable": true
+        },
+        {
+          "name": "stake_split_pda",
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "docs": [
+            "SOL reserve (WSOL)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "rent_receiver",
+          "docs": [
+            "(checked in the handler), so nobody can take the rent by front-running."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_program"
+        },
+        {
+          "name": "clock"
+        },
+        {
+          "name": "stake_history"
+        },
+        {
+          "name": "stake_config"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "contribute_treasury",
+      "docs": [
+        "Add LXR to the protocol treasury (eligible: swapped >= threshold SOL, stake still active)."
+      ],
+      "discriminator": [
+        131,
+        217,
+        239,
+        249,
+        71,
+        200,
+        241,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "user_stake_info"
+        },
+        {
+          "name": "share_adjust",
+          "writable": true
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "contribution",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "owner_lxr_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "claim_provider_rewards",
+      "docs": [
+        "Pay the contributor's earned SOL."
+      ],
+      "discriminator": [
+        162,
+        96,
+        39,
+        39,
+        67,
+        65,
+        7,
+        98
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "contribution",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "provider_vault",
+          "writable": true
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "owner_wsol_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "propose_blacklist",
+      "docs": [
+        "Propose to hand a user's already-sold reward shares to the yes-voters (see `blacklist_vote`)."
+      ],
+      "discriminator": [
+        253,
+        146,
+        210,
+        18,
+        220,
+        251,
+        14,
+        129
+      ],
+      "accounts": [
+        {
+          "name": "proposer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "proposer_user"
+        },
+        {
+          "name": "proposer_adjust"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "target_user"
+        },
+        {
+          "name": "target_adjust"
+        },
+        {
+          "name": "target_lxr"
+        },
+        {
+          "name": "case",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "vote_blacklist",
+      "discriminator": [
+        50,
+        191,
+        156,
+        171,
+        117,
+        193,
+        217,
+        166
+      ],
+      "accounts": [
+        {
+          "name": "voter",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "voter_user"
+        },
+        {
+          "name": "voter_adjust"
+        },
+        {
+          "name": "position_lock",
+          "writable": true
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "case",
+          "writable": true
+        },
+        {
+          "name": "vote_record",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "support",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "finalize_blacklist",
+      "discriminator": [
+        60,
+        145,
+        13,
+        73,
+        159,
+        145,
+        167,
+        191
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "case",
+          "writable": true
+        },
+        {
+          "name": "proposer",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "execute_blacklist",
+      "discriminator": [
+        104,
+        67,
+        75,
+        119,
+        54,
+        132,
+        105,
+        191
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "gov_state",
+          "writable": true
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "case",
+          "writable": true
+        },
+        {
+          "name": "target_user",
+          "writable": true
+        },
+        {
+          "name": "target_adjust",
+          "writable": true
+        },
+        {
+          "name": "target_lxr"
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "bonus_state",
+          "docs": [
+            "Rewards of the ownerless stake (see `BonusState`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_blacklist_shares",
+      "discriminator": [
+        4,
+        105,
+        16,
+        70,
+        166,
+        49,
+        205,
+        121
+      ],
+      "accounts": [
+        {
+          "name": "voter",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "case",
+          "writable": true
+        },
+        {
+          "name": "vote_record",
+          "writable": true
+        },
+        {
+          "name": "voter_user",
+          "writable": true
+        },
+        {
+          "name": "voter_adjust",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "bonus_state",
+          "docs": [
+            "Rewards of the ownerless stake (see `BonusState`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_admin_stake",
+      "docs": [
+        "One-time handover of the old admin stake account (see `ClaimAdminStake`)."
+      ],
+      "discriminator": [
+        243,
+        208,
+        114,
+        200,
+        232,
+        33,
+        111,
+        219
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "admin_stake_info",
+          "writable": true
+        },
+        {
+          "name": "user_stake_info",
+          "docs": [
+            "The wallet's own position (created if it has none)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "share_adjust",
+          "writable": true
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "bonus_state",
+          "docs": [
+            "Rewards of the ownerless stake (see `BonusState`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sync_bonus",
+      "docs": [
+        "Bring a wallet's bonus weight up to date (anyone may call)."
+      ],
+      "discriminator": [
+        86,
+        68,
+        47,
+        65,
+        104,
+        133,
+        13,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "user_stake_info"
+        },
+        {
+          "name": "share_adjust",
+          "writable": true
+        },
+        {
+          "name": "bonus_state",
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "dev_close_legacy",
+      "docs": [
+        "Test helper, works only in the devnet build."
+      ],
+      "discriminator": [
+        11,
+        55,
+        127,
+        72,
+        183,
+        90,
+        160,
+        220
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "target",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "owner",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "dev_seed_admin_stake",
+      "discriminator": [
+        175,
+        191,
+        4,
+        42,
+        199,
+        14,
+        241,
+        211
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "admin_stake_info",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "register_position",
+      "docs": [
+        "Register the caller's position for `sell_with_refund` (starts the lock)."
+      ],
+      "discriminator": [
+        201,
+        164,
+        200,
+        117,
+        178,
+        197,
+        198,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "user_stake_info"
+        },
+        {
+          "name": "position_lock",
+          "writable": true
+        },
+        {
+          "name": "pool_state"
+        },
+        {
+          "name": "token_0_vault"
+        },
+        {
+          "name": "token_1_vault"
+        },
+        {
+          "name": "observation_state"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sell_with_refund",
+      "docs": [
+        "Sell purchased LXR through the Raydium pool and receive the SOL shortfall",
+        "(SOL paid \u2212 SOL received) from the SOL treasury. See `SellWithRefund`."
+      ],
+      "discriminator": [
+        247,
+        207,
+        203,
+        171,
+        195,
+        200,
+        194,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "user_stake_info",
+          "writable": true
+        },
+        {
+          "name": "position_lock",
+          "docs": [
+            "Snapshot + lock from `register_position`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "share_adjust",
+          "docs": [
+            "Reward shares handed in/out (blacklist, one-time admin stake transfer). Created on first use."
+          ],
+          "writable": true
+        },
+        {
+          "name": "reserve_state",
+          "docs": [
+            "Refund and refill bookkeeping (created by the first seller)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "queue_state",
+          "docs": [
+            "Waiting line for refunds the reserve cannot pay at once."
+          ],
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "docs": [
+            "for by the seller) when part of the refund has to wait; checked in the handler."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "docs": [
+            "LXR rewards vault (source of forfeited rewards)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "docs": [
+            "LXR treasury vault (receives forfeited rewards)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "owner_lxr_token",
+          "docs": [
+            "The user's LXR account the sold LXR is taken from."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner_wsol_token",
+          "docs": [
+            "The user's WSOL account: receives the sale proceeds and the refund."
+          ],
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "docs": [
+            "SOL treasury (WSOL). Funded by buyback fees; pays the refunds."
+          ],
+          "writable": true
+        },
+        {
+          "name": "pool_state",
+          "writable": true
+        },
+        {
+          "name": "amm_config"
+        },
+        {
+          "name": "raydium_authority"
+        },
+        {
+          "name": "token_0_vault",
+          "writable": true
+        },
+        {
+          "name": "token_1_vault",
+          "writable": true
+        },
+        {
+          "name": "observation_state",
+          "writable": true
+        },
+        {
+          "name": "cp_swap_program"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "bonus_state",
+          "docs": [
+            "Rewards of the ownerless stake (see `BonusState`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "lxr_amount",
+          "type": "u64"
+        },
+        {
+          "name": "ticket_nonce",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "sync_reserve",
+      "docs": [
+        "Assign money that reached the refund reserve outside the normal paths to waiting tickets."
+      ],
+      "discriminator": [
+        127,
+        186,
+        191,
+        188,
+        234,
+        217,
+        118,
+        250
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "queue_state",
+          "writable": true
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_refund_ticket",
+      "docs": [
+        "Pay what the refund queue has released for one ticket (anyone may call; the owner receives it)."
+      ],
+      "discriminator": [
+        26,
+        61,
+        3,
+        71,
+        32,
+        156,
+        245,
+        105
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "queue_state",
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "owner_wsol_token",
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "top_up_reserve",
+      "docs": [
+        "Add SOL (as WSOL) to the refund reserve; waiting tickets are served first."
+      ],
+      "discriminator": [
+        1,
+        66,
+        168,
+        229,
+        89,
+        119,
+        117,
+        79
+      ],
+      "accounts": [
+        {
+          "name": "donor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "donor_wsol_token",
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "writable": true
+        },
+        {
+          "name": "queue_state",
+          "writable": true
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "purchase",
+      "discriminator": [
+        21,
+        93,
+        113,
+        154,
+        193,
+        160,
+        242,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "User paying SOL and receiving LXR."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config",
+          "docs": [
+            "Global configuration; purchase must be enabled."
+          ]
+        },
+        {
+          "name": "luxor_vault",
+          "docs": [
+            "Program treasury vault that holds LUXOR to be sold to users."
+          ],
+          "writable": true
+        },
+        {
+          "name": "user_stake_info",
+          "docs": [
+            "Per-user staking metadata (created lazily)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "position_lock",
+          "docs": [
+            "Refund snapshot and lock (see `sell_with_refund`). Created on the first",
+            "purchase; kept up to date by every later one."
+          ],
+          "writable": true
+        },
+        {
+          "name": "share_adjust",
+          "docs": [
+            "Reward shares handed in/out (blacklist, one-time admin stake transfer). Created on first use."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury_pool",
+          "docs": [
+            "Contributor bookkeeping: their claims shrink as LXR leave the treasury vault."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_info",
+          "docs": [
+            "Global stake meta (totals and reward indices)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Program authority PDA used for stake delegation.",
+            ""
+          ]
+        },
+        {
+          "name": "luxor_mint",
+          "docs": [
+            "Canonical LUXOR mint."
+          ]
+        },
+        {
+          "name": "owner_lxr_token",
+          "docs": [
+            "Payer's LXR ATA; created if missing so they can receive purchased LXR."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_pda",
+          "docs": [
+            "Stake account (PDA) that receives SOL and is delegated to `vote_account`.",
+            ""
+          ],
+          "writable": true
+        },
+        {
+          "name": "vote_account",
+          "docs": [
+            "Target validator vote account to which stake is delegated.",
+            ""
+          ]
+        },
+        {
+          "name": "stake_program",
+          "docs": [
+            "Stake program (CPI target).",
+            ""
+          ]
+        },
+        {
+          "name": "clock",
+          "docs": [
+            "Clock sysvar required by `delegate_stake`.",
+            ""
+          ]
+        },
+        {
+          "name": "stake_history",
+          "docs": [
+            "Stake history sysvar required by `delegate_stake` (not decoded: the automatic staking step reads it lazily).",
+            ""
+          ]
+        },
+        {
+          "name": "stake_config",
+          "docs": [
+            "Stake config account required by `delegate_stake` (fixed program address).",
+            ""
+          ]
+        },
+        {
+          "name": "auto_stake_state",
+          "docs": [
+            "Which transient stake account is in use and what it received (see `auto_stake_step`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "deposit_stake_pda",
+          "docs": [
+            "Transient stake account used to stake new deposits automatically.",
+            "",
+            "automatic staking when it is not (a swap must never fail because a client used a stale cycle)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "epoch_rewards",
+          "docs": [
+            "EpochRewards sysvar: while it is active the Stake program refuses stake operations, so the automatic",
+            "staking step waits (read as an account; it may be missing on test validators, which counts as \"not active\").",
+            ""
+          ]
+        },
+        {
+          "name": "rent",
+          "docs": [
+            "Rent sysvar, required by the Stake `initialize` CPI of the automatic staking step.",
+            ""
+          ]
+        },
+        {
+          "name": "pool_state",
+          "docs": [
+            "Raydium pool state used to compute swap price for LXR in SOL terms.",
+            ""
+          ]
+        },
+        {
+          "name": "token_0_vault",
+          "docs": [
+            "Pool vault for token_0 (pricing input)."
+          ]
+        },
+        {
+          "name": "token_1_vault",
+          "docs": [
+            "Pool vault for token_1 (pricing output)."
+          ]
+        },
+        {
+          "name": "token_program",
+          "docs": [
+            "SPL Token-2022 interface program."
+          ]
+        },
+        {
+          "name": "associated_token_program",
+          "docs": [
+            "Associated Token Program (for ATA creation)."
+          ]
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "System Program (for SOL transfers)."
+          ]
+        },
+        {
+          "name": "bonus_state",
+          "docs": [
+            "Rewards of the ownerless stake (see `BonusState`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "lxr_to_purchase",
+          "type": "u64"
+        },
+        {
+          "name": "max_sol_amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialise_configs",
+      "discriminator": [
+        15,
+        153,
+        77,
+        244,
+        188,
+        109,
+        7,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "Admin signer (must match the program-level admin id).",
+            "Responsible for funding initialization and ensuring proper authority."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Program authority PDA, used as staker/withdrawer for Stake accounts.",
+            ""
+          ]
+        },
+        {
+          "name": "global_config",
+          "docs": [
+            "Global configuration account holding protocol parameters."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_info",
+          "docs": [
+            "Stores metadata and tracking information for stake account."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_mint",
+          "docs": [
+            "LUXOR mint address (fixed, canonical program mint)."
+          ]
+        },
+        {
+          "name": "native_mint"
+        },
+        {
+          "name": "admin_stake_info",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "docs": [
+            "Program-owned token vault for protocol treasury (LUXOR tokens)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "docs": [
+            "Vault for distributing rewards (also holds LUXOR)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "writable": true
+        },
+        {
+          "name": "stake_pda",
+          "docs": [
+            "Stake account PDA (to be created & initialized).",
+            ""
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "docs": [
+            "Token program interface (required for vault creation)."
+          ]
+        },
+        {
+          "name": "rent",
+          "docs": [
+            "Rent sysvar, required by Stake::Initialize."
+          ]
+        },
+        {
+          "name": "stake_program",
+          "docs": [
+            "Stake program (id check enforced).",
+            ""
+          ]
+        },
+        {
+          "name": "system_program",
+          "docs": [
+            "Solana System Program."
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        },
+        {
+          "name": "vote_account",
+          "type": "pubkey"
+        },
+        {
+          "name": "bonus_rate",
+          "type": "u64"
+        },
+        {
+          "name": "max_stake_count_to_get_bonus",
+          "type": "u64"
+        },
+        {
+          "name": "min_swap_amount",
+          "type": "u64"
+        },
+        {
+          "name": "max_swap_amount",
+          "type": "u64"
+        },
+        {
+          "name": "fee_treasury_rate",
+          "type": "u64"
+        },
+        {
+          "name": "purchase_enabled",
+          "type": "bool"
+        },
+        {
+          "name": "redeem_enabled",
+          "type": "bool"
+        },
+        {
+          "name": "initial_lxr_allocation_vault",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "AutoStakeState",
+      "discriminator": [
+        124,
+        43,
+        158,
+        92,
+        7,
+        61,
+        154,
+        202
+      ]
+    },
+    {
+      "name": "BonusPosition",
+      "discriminator": [
+        6,
+        178,
+        148,
+        60,
+        78,
+        81,
+        37,
+        1
+      ]
+    },
+    {
+      "name": "BonusState",
+      "discriminator": [
+        201,
+        74,
+        74,
+        132,
+        189,
+        170,
+        238,
+        126
+      ]
+    },
+    {
+      "name": "BuybackPlan",
+      "discriminator": [
+        114,
+        200,
+        184,
+        137,
+        42,
+        22,
+        153,
+        202
+      ]
+    },
+    {
+      "name": "GlobalConfig",
+      "discriminator": [
+        149,
+        8,
+        156,
+        202,
+        160,
+        252,
+        176,
+        217
+      ]
+    },
+    {
+      "name": "BlacklistCase",
+      "discriminator": [
+        32,
+        231,
+        42,
+        77,
+        129,
+        153,
+        54,
+        136
+      ]
+    },
+    {
+      "name": "GovernanceState",
+      "discriminator": [
+        29,
+        155,
+        54,
+        196,
+        179,
+        215,
+        224,
+        121
+      ]
+    },
+    {
+      "name": "VoteRecord",
+      "discriminator": [
+        112,
+        9,
+        123,
+        165,
+        234,
+        9,
+        157,
+        167
+      ]
+    },
+    {
+      "name": "PositionLock",
+      "discriminator": [
+        163,
+        137,
+        166,
+        27,
+        112,
+        14,
+        172,
+        118
+      ]
+    },
+    {
+      "name": "QueueState",
+      "discriminator": [
+        18,
+        227,
+        150,
+        65,
+        218,
+        214,
+        72,
+        191
+      ]
+    },
+    {
+      "name": "RefundTicket",
+      "discriminator": [
+        111,
+        4,
+        155,
+        176,
+        71,
+        107,
+        62,
+        225
+      ]
+    },
+    {
+      "name": "ReserveState",
+      "discriminator": [
+        202,
+        212,
+        166,
+        155,
+        191,
+        36,
+        170,
+        86
+      ]
+    },
+    {
+      "name": "ShareAdjust",
+      "discriminator": [
+        57,
+        141,
+        156,
+        19,
+        79,
+        211,
+        62,
+        121
+      ]
+    },
+    {
+      "name": "StakeInfo",
+      "discriminator": [
+        66,
+        62,
+        68,
+        70,
+        108,
+        179,
+        183,
+        235
+      ]
+    },
+    {
+      "name": "Contribution",
+      "discriminator": [
+        182,
+        187,
+        14,
+        111,
+        72,
+        167,
+        242,
+        212
+      ]
+    },
+    {
+      "name": "TreasuryPool",
+      "discriminator": [
+        189,
+        10,
+        165,
+        70,
+        135,
+        51,
+        29,
+        117
+      ]
+    },
+    {
+      "name": "UserStakeInfo",
+      "discriminator": [
+        219,
+        233,
+        236,
+        123,
+        28,
+        113,
+        89,
+        56
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "AutoStakeState",
+      "docs": [
+        "Bookkeeping of the automatic staking of new deposits (see `auto_stake_step`).",
+        "",
+        "- `cycle`: number of the transient stake account in use. The transient account lives at the PDA",
+        "`[deposit_stake, cycle]`. After every merge (or when the account at that address turns out to be foreign)",
+        "the cycle is advanced, so an address that was merged away can never be taken over to block later swaps.",
+        "- `principal`: lamports the current transient account received at creation. At the merge, everything above",
+        "this is staking reward earned by the transient stake and is booked as reward."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "cycle",
+            "type": "u64"
+          },
+          {
+            "name": "principal",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BonusPosition",
+      "docs": [
+        "A wallet's part in the bonus. `weight` mirrors its reward shares while it is above the threshold;",
+        "every instruction that changes those shares updates it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          },
+          {
+            "name": "index_checkpoint",
+            "type": "u128"
+          },
+          {
+            "name": "accrued",
+            "docs": [
+              "Bonus LXR earned and not yet moved into the user's rewards (done by `redeem` and a sale,",
+              "where the same \"you must still hold your LXR\" rule applies as for normal rewards)."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BonusState",
+      "docs": [
+        "Rewards of the stake that nobody holds shares for any more.",
+        "",
+        "A sale with refund removes the seller's reward shares, but the SOL stays staked (`ReserveState::",
+        "orphan_principal`) and keeps its place in the buyback divisor. The LXR bought for that part is",
+        "booked here and shared among the positions with at least `MIN_SWAPPED_FOR_BONUS` swapped, in",
+        "proportion to their reward shares. The normal reward index is not affected."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "index",
+            "docs": [
+              "Bonus LXR per unit of weight, scaled by `PRECISION`."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "total_weight",
+            "docs": [
+              "Sum of the weights of all bonus positions."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_distributed",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BuybackPlan",
+      "docs": [
+        "What a buyback cycle decided in step 1 (kept until step 3)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "withdraw",
+            "docs": [
+              "Lamports split off the main stake (the rewards that leave the stake)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "provider_part",
+            "docs": [
+              "Part of `withdraw` that is paid out in SOL to the treasury contributors."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fee_new",
+            "docs": [
+              "Rewards that stay staked and join the fee principal."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GlobalConfig",
+      "docs": [
+        "Stores all protocol-wide configuration parameters and fixed vault addresses.",
+        "",
+        "This account is created once at initialization (`InitialiseConfigs`) and is",
+        "referenced by nearly all instructions. It holds both **static addresses**",
+        "(vaults, stake PDA, vote account) and **tunable parameters** (fees, limits)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump for this account (for seed derivation)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "docs": [
+              "Current admin of the protocol (authorized to update config)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "lxr_treasury_vault",
+            "docs": [
+              "Program-owned token vault holding LXR treasury (fees, forfeitures)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "lxr_reward_vault",
+            "docs": [
+              "Program-owned token vault holding LXR rewards (pays user redemptions)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "sol_treasury_vault",
+            "docs": [
+              "Program-owned WSOL vault serving as the SOL treasury (receives fees)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake_account",
+            "docs": [
+              "PDA stake account (owned by Stake program, delegated to `vote_account`)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "vote_account",
+            "docs": [
+              "Validator vote account to which protocol stake is delegated."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake_info",
+            "docs": [
+              "Account holding aggregate stake statistics and reward indices."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bonus_rate",
+            "docs": [
+              "Bonus rate applied to purchases while total stake count \u2264 threshold.",
+              "Expressed as numerator with denominator `FEE_RATE_DENOMINATOR_VALUE`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_stake_count_to_get_bonus",
+            "docs": [
+              "Maximum stake count threshold at which bonus rate still applies."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "min_swap_amount",
+            "docs": [
+              "Minimum LXR amount permitted in a swap or purchase."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_swap_amount",
+            "docs": [
+              "Maximum LXR amount permitted in a swap or purchase."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fee_treasury_rate",
+            "docs": [
+              "Fee rate applied to treasury (for buybacks and related flows)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "purchase_enabled",
+            "docs": [
+              "Global switch: if `false`, purchasing is disabled."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "redeem_enabled",
+            "docs": [
+              "Global switch: if `false`, redemption is disabled."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "initial_lxr_allocation_vault",
+            "docs": [
+              "Initial LXR allocation used as a reference value for scaling purchase pricing."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BlacklistCase",
+      "docs": [
+        "One blacklist proposal per target at a time; the slot is reused after it ends."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "exec_after_ts",
+            "type": "i64"
+          },
+          {
+            "name": "cooldown_until",
+            "type": "i64"
+          },
+          {
+            "name": "snapshot_total",
+            "docs": [
+              "Total reward shares when the proposal started (basis of quorum and weight cap)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "snapshot_target_shares",
+            "docs": [
+              "The target's reward shares when the proposal started (left out of the quorum)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sold_ppm_start",
+            "docs": [
+              "Share of its LXR basis the target had sold at the start (ppm)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "yes_weight",
+            "type": "u128"
+          },
+          {
+            "name": "no_weight",
+            "type": "u128"
+          },
+          {
+            "name": "yes_count",
+            "type": "u32"
+          },
+          {
+            "name": "no_count",
+            "type": "u32"
+          },
+          {
+            "name": "moved_shares",
+            "docs": [
+              "Shares handed over when executed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "claimed_weight",
+            "docs": [
+              "Yes-weight of the voters that already collected their part."
+            ],
+            "type": "u128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GovernanceState",
+      "docs": [
+        "Global limiter: reward shares handed over per epoch."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "epoch",
+            "type": "u64"
+          },
+          {
+            "name": "moved_this_epoch",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoteRecord",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          },
+          {
+            "name": "support",
+            "type": "bool"
+          },
+          {
+            "name": "claimed",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PositionLock",
+      "docs": [
+        "Snapshot of a user's position plus the refundable (\"fair\") SOL basis.",
+        "",
+        "`purchase` keeps it up to date automatically for every buyer that starts",
+        "with an empty position. Positions that existed before the upgrade, or were",
+        "changed by the admin, are (re-)registered with `register_position`.",
+        "",
+        "`sell_with_refund` only works on an unchanged snapshot that has rested for",
+        "`LOCK_SECS`. Any change of the position (purchase, manual purchase,",
+        "blacklist) restarts the lock or forces a new registration. This stops",
+        "\"buy, sell and refund\" loops inside one transaction or block."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "registered_at",
+            "docs": [
+              "Unix time of the last change of the snapshot."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "locked_base",
+            "docs": [
+              "`UserStakeInfo.base_lxr_holdings` of the snapshot."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "locked_sol",
+            "docs": [
+              "`UserStakeInfo.total_staked_sol` of the snapshot (SOL really paid)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fair_sol",
+            "docs": [
+              "SOL the pool would have charged for the same LXR (never more than",
+              "`locked_sol`). The protocol's price premium over the pool is not part",
+              "of it and is therefore never refunded."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "vote_lock_until",
+            "docs": [
+              "Open votes keep the position from being sold with a refund until this time."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "QueueState",
+      "docs": [
+        "Waiting line for refunds the reserve cannot pay yet (\"who comes first is paid first\").",
+        "",
+        "All three counters only ever grow and are cumulative, so a ticket is a segment `[start, start+amount)`",
+        "of one number line:",
+        "- `total`: everything ever queued,",
+        "- `released`: everything that incoming reserve money has been assigned to (always `<= total`),",
+        "- `paid`: everything already paid out (always `<= released`).",
+        "A ticket can be paid for the part of its segment below `released`, so the order is fixed by when it was",
+        "created and nobody can jump the line.",
+        "",
+        "Vault invariant: the reserve vault always holds at least `released - paid`; only the rest is free for",
+        "new refunds."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "total",
+            "type": "u64"
+          },
+          {
+            "name": "released",
+            "type": "u64"
+          },
+          {
+            "name": "paid",
+            "type": "u64"
+          },
+          {
+            "name": "ticket_count",
+            "docs": [
+              "Number of tickets ever created (also the id of the next one)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_donated",
+            "docs": [
+              "SOL donated through `top_up_reserve` (statistics)."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RefundTicket",
+      "docs": [
+        "One sale that could not be refunded in full at once."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "docs": [
+              "Position in the order of creation (global counter), for display."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "nonce",
+            "docs": [
+              "Chosen by the seller's client; makes the ticket address `[refund_ticket, owner, nonce]` independent",
+              "of other sellers (no race for a shared counter) and impossible to guess in advance."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "start",
+            "docs": [
+              "Start of the segment on the queue's number line."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "Lamports owed in total."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paid",
+            "docs": [
+              "Lamports already paid."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReserveState",
+      "docs": [
+        "Bookkeeping for refunds and the automatic refill of the SOL reserve.",
+        "",
+        "- `orphan_principal`: SOL that users deposited and that stays staked after",
+        "they were refunded and exited. It belongs to nobody but the protocol and",
+        "is the source for refilling the reserve.",
+        "- `reserve_debt`: SOL the reserve has paid out as refunds and that has not",
+        "been refilled yet."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "orphan_principal",
+            "type": "u64"
+          },
+          {
+            "name": "reserve_debt",
+            "type": "u64"
+          },
+          {
+            "name": "refill_count",
+            "docs": [
+              "Number of completed refills (also selects the next split account)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_refunded",
+            "type": "u64"
+          },
+          {
+            "name": "total_refilled",
+            "type": "u64"
+          },
+          {
+            "name": "refill_payer",
+            "docs": [
+              "Who paid the rent of the split account in step 1 (gets it back in step 3)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "divisor_exempt",
+            "docs": [
+              "Part of `orphan_principal` whose reward shares were handed to voters (blacklist). It stays",
+              "in the buyback divisor when the stake is moved to the reserve, otherwise the voters' shares",
+              "would be counted twice."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ShareAdjust",
+      "docs": [
+        "Separates a user's *reward shares* from the deposit that backs refunds.",
+        "",
+        "`UserStakeInfo.total_staked_sol` stays the SOL really paid (basis of the refund). The shares that",
+        "earn LXR rewards are `total_staked_sol - shares_out + shares_in`:",
+        "- `shares_out`: shares handed to others (a blacklist, or reserved for the reserve)",
+        "- `shares_in`: shares received (an approved blacklist, the one-time admin stake transfer)",
+        "- `base_out`: the part of `base_lxr_holdings` that belongs to the shares handed out; it is left out",
+        "of the forfeiture ratio in `redeem` so that nobody is charged twice.",
+        "The global divisor `StakeInfo.total_staked_sol` does not change when shares move between users."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "shares_in",
+            "type": "u64"
+          },
+          {
+            "name": "shares_out",
+            "type": "u64"
+          },
+          {
+            "name": "base_out",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakeInfo",
+      "docs": [
+        "Stores aggregated statistics and reward indices for the entire protocol.",
+        "",
+        "This account tracks:",
+        "- Global staking totals (amount of SOL, number of stakes).",
+        "- Accrued rewards in both SOL and LXR.",
+        "- Reward-per-token indices (for distributing rewards proportionally).",
+        "- Timestamps of last updates and buybacks.",
+        "- Totals of claimed and forfeited LXR.",
+        "",
+        "Each user has their own `UserStakeInfo` for individual accounting, but all",
+        "global reward math derives from this account."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump for this account."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "total_staked_sol",
+            "docs": [
+              "Total SOL (in lamports) staked across all users."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_stake_count",
+            "docs": [
+              "Total number of distinct stakes made (used for early-bird bonus logic)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_sol_rewards_accrued",
+            "docs": [
+              "Cumulative SOL rewards accrued by the stake PDA since inception."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_tracked_sol_balance",
+            "docs": [
+              "Last observed SOL balance of the stake PDA, used to detect newly accrued rewards."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reward_per_token_sol_stored",
+            "docs": [
+              "Global reward index for SOL-denominated rewards, scaled by PRECISION.",
+              "Used to calculate each user's share of accrued SOL rewards."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "total_luxor_rewards_accrued",
+            "docs": [
+              "Cumulative amount of LXR bought back from rewards and accrued globally."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_sol_used_for_buyback",
+            "docs": [
+              "Cumulative amount of SOL used for buybacks (subset of total accrued SOL)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_update_timestamp",
+            "docs": [
+              "Last UNIX timestamp (seconds) when any update was made to this account."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_buyback_timestamp",
+            "docs": [
+              "Last UNIX timestamp (seconds) when a buyback was executed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "reward_per_token_lxr_stored",
+            "docs": [
+              "Global reward index for LXR-denominated rewards, scaled by PRECISION.",
+              "Used to calculate each user\u2019s pending LXR entitlement."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "total_lxr_claimed",
+            "docs": [
+              "Total LXR claimed by all users (sum of successful redemptions)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_lxr_forfeited",
+            "docs": [
+              "Total LXR forfeited by users (sent to treasury due to under-holdings)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "buyback_count",
+            "type": "u64"
+          },
+          {
+            "name": "buyback_requested",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Contribution",
+      "docs": [
+        "One contributor's claim."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "nominal",
+            "docs": [
+              "LXR deposited, in units of the decay factor at entry (see `effective`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entry_factor",
+            "type": "u128"
+          },
+          {
+            "name": "index_checkpoint",
+            "docs": [
+              "`provider_reward_index` at the last settlement."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "pending_sol",
+            "docs": [
+              "Settled but not yet claimed SOL (lamports)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entry_epoch",
+            "docs": [
+              "`TreasuryPool.epoch` at entry; a claim of an older epoch is void."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TreasuryPool",
+      "docs": [
+        "Bookkeeping for the fee principal and the treasury contributors.",
+        "",
+        "- `fee_principal`: lamports of the main stake that belong to the fee (20 % of the rewards that",
+        "users' stake earned, kept staked). Its own yield is paid in SOL to the contributors.",
+        "- `contributed_total`: LXR contributed by users that are still unsold in the treasury vault.",
+        "- `decay_factor`: shrinks every time LXR leave the treasury vault, so contributors' claims",
+        "shrink in step with their LXR being sold (effective = nominal \u00d7 decay_now / decay_at_entry).",
+        "- `provider_reward_index`: SOL (lamports) per effective contributed LXR base unit, \u00d7 POOL_SCALE."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "fee_principal",
+            "type": "u64"
+          },
+          {
+            "name": "contributed_total",
+            "type": "u64"
+          },
+          {
+            "name": "decay_factor",
+            "type": "u128"
+          },
+          {
+            "name": "provider_reward_index",
+            "type": "u128"
+          },
+          {
+            "name": "total_provider_paid",
+            "type": "u64"
+          },
+          {
+            "name": "total_contributed_ever",
+            "type": "u64"
+          },
+          {
+            "name": "epoch",
+            "docs": [
+              "Raised when the decay factor would reach 0 or lose precision; claims of older epochs are void."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "cycle_active",
+            "docs": [
+              "True between step 1 and step 3 of a buyback: no new contributions then (they would share",
+              "in yield earned before they joined)."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UserStakeInfo",
+      "docs": [
+        "Stores staking and reward-related data for a single user.",
+        "",
+        "Each staker has one `UserStakeInfo` account, derived from:",
+        "`USER_STAKE_INFO_SEED + user_pubkey`.",
+        "",
+        "This account tracks:",
+        "- The user\u2019s SOL staked.",
+        "- LXR rewards they\u2019ve claimed or forfeited.",
+        "- Their base LXR holdings at purchase time (used for pro-rata reward checks).",
+        "- A reward index checkpoint for calculating pending LXR rewards.",
+        "- Any explicitly stored pending rewards not yet claimed."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump for this account."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "Owner (user) to whom this record belongs."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "total_staked_sol",
+            "docs": [
+              "Total SOL (in lamports) the user has staked."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_lxr_claimed",
+            "docs": [
+              "Total LXR the user has successfully claimed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_lxr_forfeited",
+            "docs": [
+              "Total LXR the user has forfeited (sent to treasury due to under-holdings)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "base_lxr_holdings",
+            "docs": [
+              "The baseline LXR holdings recorded at purchase time.",
+              "Used to enforce proportional claiming and forfeiture rules."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lxr_reward_per_token_completed",
+            "docs": [
+              "Reward index checkpoint (global `reward_per_token_lxr_stored`)",
+              "at the time of the user\u2019s last update.",
+              "Used to calculate incremental rewards owed."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "lxr_rewards_pending",
+            "docs": [
+              "LXR rewards that were calculated but not yet claimed by the user."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "blacklisted_sol",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "docs": [
+        "Emitted by the one-time handover of the old admin stake account."
+      ],
+      "name": "AdminStakeClaimed",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Shares that became orphan principal and reserve debt."
+            ],
+            "name": "to_reserve",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Shares that became reward shares of the wallet."
+            ],
+            "name": "to_wallet",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Open LXR rewards that were booked to the wallet's position."
+            ],
+            "name": "lxr_rewards_moved",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BlacklistExecuted",
+      "type": {
+        "fields": [
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "moved_shares",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BlacklistFinalized",
+      "type": {
+        "fields": [
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "passed",
+            "type": "bool"
+          },
+          {
+            "name": "quorum",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BlacklistProposed",
+      "type": {
+        "fields": [
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "sold_ppm",
+            "type": "u32"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BlacklistSharesClaimed",
+      "type": {
+        "fields": [
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "shares",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BlacklistVoted",
+      "type": {
+        "fields": [
+          {
+            "name": "target",
+            "type": "pubkey"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "case_id",
+            "type": "u64"
+          },
+          {
+            "name": "support",
+            "type": "bool"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted after executing a buyback using accrued SOL stake rewards.",
+        "",
+        "Shows SOL consumed, LXR acquired, and protocol fee routed to treasury."
+      ],
+      "name": "BuybackExecuted",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "Total SOL rewards used for this buyback (before fee), in lamports."
+            ],
+            "name": "sol_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "LXR acquired from the market (base units)."
+            ],
+            "name": "lxr_bought",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Fee portion of SOL sent to treasury (in lamports)."
+            ],
+            "name": "fee_to_treasury",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted whenever configuration parameters are modified via `update_config`.",
+        "",
+        "Useful for tracking governance/admin actions that change economic parameters."
+      ],
+      "name": "ConfigUpdated",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "Current admin (may be the same or newly set)."
+            ],
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "New minimum swap/purchase amount."
+            ],
+            "name": "min_swap_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "New maximum swap/purchase amount."
+            ],
+            "name": "max_swap_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Updated treasury fee rate."
+            ],
+            "name": "fee_treasury_rate",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Whether purchasing is enabled after the update."
+            ],
+            "name": "purchase_enabled",
+            "type": "bool"
+          },
+          {
+            "docs": [
+              "Whether redemption is enabled after the update."
+            ],
+            "name": "redeem_enabled",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted once when the global configuration is initialized.",
+        "",
+        "Captures all critical addresses and tunable parameters at genesis so",
+        "indexers/frontends can cache protocol settings without re-reading accounts."
+      ],
+      "name": "GlobalConfigInitialized",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "Protocol admin pubkey (may later be updated)."
+            ],
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Canonical LUXOR mint."
+            ],
+            "name": "luxor_mint",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Treasury LXR vault (protocol-owned)."
+            ],
+            "name": "lxr_treasury_vault",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Rewards LXR vault (pays user redemptions)."
+            ],
+            "name": "lxr_reward_vault",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Stake account PDA (owned by Stake program)."
+            ],
+            "name": "stake_account",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Chosen validator vote account for delegation."
+            ],
+            "name": "vote_account",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Aggregate staking state account."
+            ],
+            "name": "stake_info",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Early-bird bonus rate applied to purchases (denominated against a common fee denominator)."
+            ],
+            "name": "bonus_rate",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Maximum stake count threshold where bonus still applies."
+            ],
+            "name": "max_stake_count_to_get_bonus",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Minimum LXR allowed per swap/purchase."
+            ],
+            "name": "min_swap_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Maximum LXR allowed per swap/purchase."
+            ],
+            "name": "max_swap_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Treasury fee rate applied to certain flows (e.g., buybacks)."
+            ],
+            "name": "fee_treasury_rate",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Global switch to enable purchasing."
+            ],
+            "name": "purchase_enabled",
+            "type": "bool"
+          },
+          {
+            "docs": [
+              "Global switch to enable redemption."
+            ],
+            "name": "redeem_enabled",
+            "type": "bool"
+          },
+          {
+            "docs": [
+              "Initial LXR allocation reference used in pricing/scaling logic."
+            ],
+            "name": "initial_lxr_allocation_vault",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted when a user buys LXR through the regular purchase path.",
+        "",
+        "Encodes the exact SOL paid and LXR received for auditing/analytics."
+      ],
+      "name": "LxrPurchased",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "The user who performed the purchase."
+            ],
+            "name": "purchaser",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "SOL paid (in lamports)."
+            ],
+            "name": "sol_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "LXR received (base units)."
+            ],
+            "name": "lxr_amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted when a user sells LXR through `sell_with_refund`."
+      ],
+      "name": "LxrSoldWithRefund",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "The seller."
+            ],
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "LXR sold into the pool (base units)."
+            ],
+            "name": "lxr_sold",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL (lamports) originally paid for the sold share of the position."
+            ],
+            "name": "sol_basis",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Part of it priced at the Raydium pool (the refundable basis)."
+            ],
+            "name": "sol_fair",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL (lamports) received from the pool."
+            ],
+            "name": "sol_received",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL (lamports) refunded from the SOL treasury at once."
+            ],
+            "name": "sol_refunded",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL (lamports) put into the refund queue (ticket)."
+            ],
+            "name": "sol_queued",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted when an admin records a manual purchase on behalf of a user.",
+        "",
+        "Used for backfills/adjustments where pricing was handled externally."
+      ],
+      "name": "ManualLxrPurchased",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "Beneficiary user for whom the manual purchase is recorded."
+            ],
+            "name": "purchaser",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "SOL counted as spent (in lamports)."
+            ],
+            "name": "sol_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "LXR credited (base units)."
+            ],
+            "name": "lxr_amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "A contributor claimed earned SOL."
+      ],
+      "name": "ProviderRewardsClaimed",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "RefundTicketCreated",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Lamports owed (the part of the refund the reserve could not pay at once)."
+            ],
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Start of the ticket on the queue's number line."
+            ],
+            "name": "start",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "RefundTicketPaid",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "remaining",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted when a piece of orphan principal is moved into the SOL reserve."
+      ],
+      "name": "ReserveRefilled",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "Lamports moved into the reserve."
+            ],
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Remaining reserve debt."
+            ],
+            "name": "debt_after",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Remaining orphan principal."
+            ],
+            "name": "orphan_after",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Part of the refill that was assigned to the refund queue."
+            ],
+            "name": "released_to_queue",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ReserveToppedUp",
+      "type": {
+        "fields": [
+          {
+            "name": "donor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Part assigned to waiting tickets."
+            ],
+            "name": "released_to_queue",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted when a user redeems their LXR rewards.",
+        "",
+        "Includes both the amount collected and any forfeiture applied due to",
+        "holdings falling below recorded base holdings."
+      ],
+      "name": "RewardsCollected",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "The user who claimed rewards."
+            ],
+            "name": "collector",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "LXR paid out to the user (base units)."
+            ],
+            "name": "lxr_collected",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "LXR forfeited to treasury due to shortfall vs base holdings (base units)."
+            ],
+            "name": "lxr_forfeited",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "A user added LXR to the treasury."
+      ],
+      "name": "TreasuryContributed",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "The contributor's claim (unsold contributed LXR) after this contribution."
+            ],
+            "name": "claim_effective",
+            "type": "u64"
+          },
+          {
+            "name": "contributed_total",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Emitted when a user is blacklisted, forfeiting their pending rewards."
+      ],
+      "name": "UserBlacklisted",
+      "type": {
+        "fields": [
+          {
+            "docs": [
+              "The user who was blacklisted."
+            ],
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "LXR forfeited to treasury due to blacklisting (base units)."
+            ],
+            "name": "sol_blacklisted",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "AdminStakeClaimed",
+      "discriminator": [
+        87,
+        213,
+        197,
+        66,
+        81,
+        49,
+        99,
+        31
+      ]
+    },
+    {
+      "name": "BlacklistExecuted",
+      "discriminator": [
+        73,
+        13,
+        163,
+        233,
+        204,
+        248,
+        40,
+        166
+      ]
+    },
+    {
+      "name": "BlacklistFinalized",
+      "discriminator": [
+        135,
+        190,
+        220,
+        214,
+        119,
+        250,
+        234,
+        195
+      ]
+    },
+    {
+      "name": "BlacklistProposed",
+      "discriminator": [
+        22,
+        240,
+        162,
+        221,
+        216,
+        223,
+        154,
+        71
+      ]
+    },
+    {
+      "name": "BlacklistSharesClaimed",
+      "discriminator": [
+        169,
+        245,
+        187,
+        19,
+        78,
+        161,
+        128,
+        20
+      ]
+    },
+    {
+      "name": "BlacklistVoted",
+      "discriminator": [
+        141,
+        181,
+        239,
+        43,
+        92,
+        84,
+        27,
+        231
+      ]
+    },
+    {
+      "name": "BuybackExecuted",
+      "discriminator": [
+        150,
+        109,
+        157,
+        10,
+        124,
+        24,
+        38,
+        189
+      ]
+    },
+    {
+      "name": "ConfigUpdated",
+      "discriminator": [
+        40,
+        241,
+        230,
+        122,
+        11,
+        19,
+        198,
+        194
+      ]
+    },
+    {
+      "name": "GlobalConfigInitialized",
+      "discriminator": [
+        5,
+        221,
+        172,
+        158,
+        77,
+        87,
+        157,
+        113
+      ]
+    },
+    {
+      "name": "LxrPurchased",
+      "discriminator": [
+        194,
+        196,
+        146,
+        237,
+        114,
+        61,
+        141,
+        60
+      ]
+    },
+    {
+      "name": "LxrSoldWithRefund",
+      "discriminator": [
+        255,
+        154,
+        7,
+        40,
+        123,
+        106,
+        73,
+        12
+      ]
+    },
+    {
+      "name": "ManualLxrPurchased",
+      "discriminator": [
+        73,
+        170,
+        78,
+        250,
+        113,
+        18,
+        45,
+        192
+      ]
+    },
+    {
+      "name": "ProviderRewardsClaimed",
+      "discriminator": [
+        28,
+        211,
+        150,
+        14,
+        43,
+        4,
+        116,
+        40
+      ]
+    },
+    {
+      "name": "RefundTicketCreated",
+      "discriminator": [
+        163,
+        111,
+        97,
+        16,
+        22,
+        69,
+        163,
+        147
+      ]
+    },
+    {
+      "name": "RefundTicketPaid",
+      "discriminator": [
+        23,
+        80,
+        175,
+        59,
+        223,
+        109,
+        94,
+        222
+      ]
+    },
+    {
+      "name": "ReserveRefilled",
+      "discriminator": [
+        106,
+        159,
+        116,
+        193,
+        159,
+        169,
+        145,
+        152
+      ]
+    },
+    {
+      "name": "ReserveToppedUp",
+      "discriminator": [
+        224,
+        49,
+        141,
+        165,
+        38,
+        169,
+        219,
+        235
+      ]
+    },
+    {
+      "name": "RewardsCollected",
+      "discriminator": [
+        82,
+        28,
+        167,
+        144,
+        76,
+        198,
+        84,
+        191
+      ]
+    },
+    {
+      "name": "TreasuryContributed",
+      "discriminator": [
+        115,
+        15,
+        147,
+        31,
+        147,
+        77,
+        135,
+        108
+      ]
+    },
+    {
+      "name": "UserBlacklisted",
+      "discriminator": [
+        206,
+        113,
+        42,
+        126,
+        51,
+        137,
+        138,
+        187
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotApproved",
+      "msg": "Not approved"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidOwner",
+      "msg": "Input account owner is not the program address"
+    },
+    {
+      "code": 6002,
+      "name": "EmptySupply",
+      "msg": "Input token account is empty"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidInput",
+      "msg": "Invalid input token for swap"
+    },
+    {
+      "code": 6004,
+      "name": "IncorrectLpMint",
+      "msg": "Address of the provided LP token mint is incorrect"
+    },
+    {
+      "code": 6005,
+      "name": "ExceededSlippage",
+      "msg": "Exceeds desired slippage limit"
+    },
+    {
+      "code": 6006,
+      "name": "ZeroTradingTokens",
+      "msg": "Given pool token amount results in zero trading tokens"
+    },
+    {
+      "code": 6007,
+      "name": "NotSupportMint",
+      "msg": "Token-2022 mint extension is not supported"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidVault",
+      "msg": "Invalid vault account"
+    },
+    {
+      "code": 6009,
+      "name": "InitLpAmountTooLess",
+      "msg": "Initial LP amount is too small (minimum 100 LP tokens required)"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidTimestamp",
+      "msg": "Invalid timestamp conversion"
+    },
+    {
+      "code": 6011,
+      "name": "ClockUnavailable",
+      "msg": "Clock sysvar is unavailable"
+    },
+    {
+      "code": 6012,
+      "name": "Overflow",
+      "msg": "Arithmetic overflow occurred"
+    },
+    {
+      "code": 6013,
+      "name": "LockIsPermanent",
+      "msg": "This LP is locked permanently and cannot be unlocked"
+    },
+    {
+      "code": 6014,
+      "name": "LockAlreadyUnlocked",
+      "msg": "This LP lock has already been unlocked"
+    },
+    {
+      "code": 6015,
+      "name": "UnlockTimeNotReached",
+      "msg": "Unlock time has not yet been reached"
+    },
+    {
+      "code": 6016,
+      "name": "ZeroLpTokensToBurn",
+      "msg": "Calculated LP tokens to burn is zero"
+    },
+    {
+      "code": 6017,
+      "name": "LockDurationTooLong",
+      "msg": "The provided lock duration exceeds the maximum allowed limit"
+    },
+    {
+      "code": 6018,
+      "name": "UnderflowError",
+      "msg": "Underflow occurred"
+    },
+    {
+      "code": 6019,
+      "name": "ZeroLiquidity",
+      "msg": "Zero liquidity in the pool"
+    },
+    {
+      "code": 6020,
+      "name": "InvalidLuxorMint",
+      "msg": "Invalid Luxor mint account"
+    },
+    {
+      "code": 6021,
+      "name": "InvalidStakeProgram",
+      "msg": "Invalid Stake program account"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidStakePdaOwner",
+      "msg": "Stake PDA account already exists"
+    },
+    {
+      "code": 6023,
+      "name": "InsufficientRent",
+      "msg": "Stake PDA account has insufficient rent"
+    },
+    {
+      "code": 6024,
+      "name": "MathOverflow",
+      "msg": "Math operation overflowed or underflowed"
+    },
+    {
+      "code": 6025,
+      "name": "InsufficientVault",
+      "msg": "Insufficient vault balance for the operation"
+    },
+    {
+      "code": 6026,
+      "name": "InvalidFeeModel",
+      "msg": "Invalid fee model specified"
+    },
+    {
+      "code": 6027,
+      "name": "NoRewardsToClaim",
+      "msg": "No rewards available to claim"
+    },
+    {
+      "code": 6028,
+      "name": "MissingRemainingAccount",
+      "msg": "Missing remaining account"
+    },
+    {
+      "code": 6029,
+      "name": "InvalidParam",
+      "msg": "Invalid parameter provided"
+    },
+    {
+      "code": 6030,
+      "name": "PurchaseDisabled",
+      "msg": "Purchase functionality is currently disabled"
+    },
+    {
+      "code": 6031,
+      "name": "BuybackAlreadyRequested",
+      "msg": "Buyback has already been requested"
+    },
+    {
+      "code": 6032,
+      "name": "NoBuybackRequested",
+      "msg": "No buyback has been requested"
+    },
+    {
+      "code": 6033,
+      "name": "InvalidStakeAccountData",
+      "msg": "Invalid stake account data"
+    },
+    {
+      "code": 6034,
+      "name": "InvalidSplitState",
+      "msg": "Split stake account is in an unexpected state"
+    },
+    {
+      "code": 6035,
+      "name": "CooldownInProgress",
+      "msg": "Stake cooldown is still in progress; try again next epoch"
+    },
+    {
+      "code": 6036,
+      "name": "InvalidDepositStakeState",
+      "msg": "Deposit stake account is in an unexpected state"
+    },
+    {
+      "code": 6037,
+      "name": "DepositStakeNotReady",
+      "msg": "Deposit stake is still activating; try again next epoch"
+    },
+    {
+      "code": 6038,
+      "name": "NoDepositsToStake",
+      "msg": "No un-delegated deposits available to stake"
+    },
+    {
+      "code": 6039,
+      "name": "InvalidSellAmount",
+      "msg": "Sell amount must be between 1 and the position's LXR holdings"
+    },
+    {
+      "code": 6040,
+      "name": "UserBlacklisted",
+      "msg": "Blacklisted users cannot use sell_with_refund"
+    },
+    {
+      "code": 6041,
+      "name": "InsufficientLxr",
+      "msg": "Not enough LXR in the wallet for this sale"
+    },
+    {
+      "code": 6042,
+      "name": "InvalidPoolAccount",
+      "msg": "Pool, vault, config or oracle account does not match the pinned pool"
+    },
+    {
+      "code": 6043,
+      "name": "OracleNotReady",
+      "msg": "Price oracle has no usable history yet"
+    },
+    {
+      "code": 6044,
+      "name": "PriceBelowOracleFloor",
+      "msg": "Sale proceeds are more than 5% below the oracle price"
+    },
+    {
+      "code": 6045,
+      "name": "RefundBelowMinimum",
+      "msg": "Refund would be below the minimum the user accepts"
+    },
+    {
+      "code": 6046,
+      "name": "PositionNotRegistered",
+      "msg": "Position is not registered; call register_position first"
+    },
+    {
+      "code": 6047,
+      "name": "PositionChanged",
+      "msg": "Position changed since registration; call register_position again"
+    },
+    {
+      "code": 6048,
+      "name": "LockNotExpired",
+      "msg": "Position is still locked; try again after the lock period"
+    },
+    {
+      "code": 6049,
+      "name": "OracleStale",
+      "msg": "Price oracle is too old; do a small swap in the pool first"
+    },
+    {
+      "code": 6050,
+      "name": "NothingToRefill",
+      "msg": "No refill due: reserve debt and orphan principal must each reach 1 SOL"
+    },
+    {
+      "code": 6051,
+      "name": "RefillTooLarge",
+      "msg": "Refill would leave the main stake below the minimum delegation"
+    },
+    {
+      "code": 6052,
+      "name": "BuybackTooSmall",
+      "msg": "Rewards are too small to run a buyback yet (the Stake program needs a 1 SOL piece)"
+    },
+    {
+      "code": 6053,
+      "name": "NothingToClaim",
+      "msg": "Nothing to claim"
+    },
+    {
+      "code": 6054,
+      "name": "ContributionTooSmall",
+      "msg": "Contribution is below the minimum"
+    },
+    {
+      "code": 6055,
+      "name": "NotEligible",
+      "msg": "Not eligible: swap enough SOL for LXR and keep the stake active"
+    },
+    {
+      "code": 6056,
+      "name": "TreasuryCapExceeded",
+      "msg": "The treasury cannot hold more than 5,000,000 LXR"
+    },
+    {
+      "code": 6057,
+      "name": "NotBlacklistable",
+      "msg": "The target has not sold enough of its LXR to be proposed"
+    },
+    {
+      "code": 6058,
+      "name": "ProposalNotAllowed",
+      "msg": "A proposal for this target is open, passed, or still in its cooldown"
+    },
+    {
+      "code": 6059,
+      "name": "VotingClosed",
+      "msg": "Voting is closed"
+    },
+    {
+      "code": 6060,
+      "name": "VotingOpen",
+      "msg": "Voting is still open"
+    },
+    {
+      "code": 6061,
+      "name": "NotPassed",
+      "msg": "The proposal has not passed"
+    },
+    {
+      "code": 6062,
+      "name": "TimelockActive",
+      "msg": "The timelock has not ended"
+    },
+    {
+      "code": 6063,
+      "name": "EpochCapExceeded",
+      "msg": "Too many shares were handed over in this epoch; try again next epoch"
+    },
+    {
+      "code": 6064,
+      "name": "VoteLocked",
+      "msg": "An open vote keeps this position locked"
+    },
+    {
+      "code": 6065,
+      "name": "SelfTarget",
+      "msg": "You cannot target yourself"
+    },
+    {
+      "code": 6066,
+      "name": "StakeTooSmallForSplit",
+      "msg": "The main stake is too small for this split; try again later"
+    },
+    {
+      "code": 6067,
+      "name": "TargetCured",
+      "msg": "The target holds LXR again; the case cannot be executed"
+    },
+    {
+      "code": 6068,
+      "name": "ExecutionExpired",
+      "msg": "The execution window has passed"
+    },
+    {
+      "code": 6069,
+      "name": "CycleActive",
+      "msg": "A buyback cycle is running; contribute after it ends"
+    },
+    {
+      "code": 6070,
+      "name": "DepositsBelowMinimum",
+      "msg": "The new deposits are below the 1 SOL minimum delegation; try again later"
+    },
+    {
+      "code": 6071,
+      "name": "RefundQueueFull",
+      "msg": "The refund queue is full; sell a smaller amount or wait for the reserve to refill"
+    },
+    {
+      "code": 6072,
+      "name": "InvalidTicket",
+      "msg": "Wrong refund ticket account"
+    }
+  ]
+}
