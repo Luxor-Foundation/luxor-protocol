@@ -42,3 +42,6 @@ pub use governance::*;
 
 pub mod bonus;
 pub use bonus::*;
+
+pub mod partner;
+pub use partner::*;

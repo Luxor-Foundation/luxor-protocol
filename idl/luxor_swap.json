@@ -1356,6 +1356,520 @@
       ]
     },
     {
+      "name": "partner_register",
+      "docs": [
+        "A project asks to dock (bond); the stakers vote on it."
+      ],
+      "discriminator": [
+        71,
+        114,
+        153,
+        93,
+        12,
+        238,
+        34,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "partner",
+          "docs": [
+            "The project wallet. Pays the bond and the rent; has no rights over the position afterwards."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "inbox"
+        },
+        {
+          "name": "partner_lxr_vault",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "beneficiary",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "partner_vote",
+      "discriminator": [
+        188,
+        70,
+        6,
+        198,
+        182,
+        165,
+        81,
+        174
+      ],
+      "accounts": [
+        {
+          "name": "voter",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "voter_user"
+        },
+        {
+          "name": "voter_adjust"
+        },
+        {
+          "name": "position_lock",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "vote_record",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "support",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "partner_finalize",
+      "discriminator": [
+        223,
+        83,
+        210,
+        116,
+        149,
+        182,
+        68,
+        177
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "partner",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "partner_deposit",
+      "docs": [
+        "Sweep the partner's inbox into the protocol (anyone may call)."
+      ],
+      "discriminator": [
+        120,
+        130,
+        9,
+        243,
+        105,
+        239,
+        101,
+        33
+      ],
+      "accounts": [
+        {
+          "name": "cranker",
+          "docs": [
+            "Anyone (a bot, the project, a user). Pays only the transaction fee and, once, the treasury pool rent."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "inbox",
+          "writable": true
+        },
+        {
+          "name": "partner_lxr_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "stake_pda",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "pool_state"
+        },
+        {
+          "name": "token_0_vault"
+        },
+        {
+          "name": "token_1_vault"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "partner_route_rewards",
+      "docs": [
+        "Move the position's LXR rewards to the treasury as its contribution (anyone may call)."
+      ],
+      "discriminator": [
+        146,
+        83,
+        89,
+        251,
+        82,
+        28,
+        170,
+        180
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "contribution",
+          "docs": [
+            "The position's treasury claim (owner = the position PDA, so it survives a beneficiary change)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "partner_claim_sol",
+      "discriminator": [
+        63,
+        21,
+        225,
+        174,
+        239,
+        253,
+        24,
+        171
+      ],
+      "accounts": [
+        {
+          "name": "beneficiary",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "position"
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "contribution",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "provider_vault",
+          "writable": true
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "beneficiary_wsol",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "partner_set_paused",
+      "discriminator": [
+        113,
+        106,
+        160,
+        199,
+        254,
+        125,
+        166,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "beneficiary",
+          "signer": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "partner_propose_beneficiary",
+      "discriminator": [
+        217,
+        158,
+        92,
+        207,
+        208,
+        71,
+        96,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "beneficiary",
+          "signer": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "new_beneficiary",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "partner_accept_beneficiary",
+      "discriminator": [
+        57,
+        13,
+        114,
+        208,
+        29,
+        17,
+        104,
+        238
+      ],
+      "accounts": [
+        {
+          "name": "new_beneficiary",
+          "signer": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "partner_exit",
+      "docs": [
+        "Leave: LXR back to the treasury, 100 % of the deposited SOL to the beneficiary."
+      ],
+      "discriminator": [
+        229,
+        139,
+        214,
+        247,
+        161,
+        177,
+        191,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "beneficiary",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "partner_lxr_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "queue_state",
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "docs": [
+            "of the payout has to wait."
+          ],
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "writable": true
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "beneficiary_wsol",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "sol_amount",
+          "type": "u64"
+        },
+        {
+          "name": "ticket_nonce",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "purchase",
       "discriminator": [
         21,
@@ -1834,6 +2348,32 @@
         9,
         157,
         167
+      ]
+    },
+    {
+      "name": "PartnerPosition",
+      "discriminator": [
+        62,
+        201,
+        132,
+        239,
+        58,
+        96,
+        183,
+        134
+      ]
+    },
+    {
+      "name": "PartnerVote",
+      "discriminator": [
+        179,
+        193,
+        56,
+        107,
+        98,
+        222,
+        151,
+        84
       ]
     },
     {
@@ -2378,6 +2918,175 @@
           },
           {
             "name": "claimed",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartnerPosition",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "inbox_bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          },
+          {
+            "name": "partner",
+            "docs": [
+              "Wallet that registered the partner; part of the PDA seeds. It has no rights afterwards."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "beneficiary",
+            "docs": [
+              "Owner of the position: receives the SOL income and the SOL on exit."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pending_beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "pending_since",
+            "type": "i64"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Set by the beneficiary: no sweeps while paused (needed to leave, see `exit_allowed`)."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "deposited_sol",
+            "docs": [
+              "SOL deposited for the beneficiary and not yet paid back (refund basis, 100 %)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lxr_held",
+            "docs": [
+              "LXR held for the position in the partner LXR vault."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_deposit_at",
+            "type": "i64"
+          },
+          {
+            "name": "total_deposited",
+            "type": "u64"
+          },
+          {
+            "name": "total_exited",
+            "type": "u64"
+          },
+          {
+            "name": "reward_checkpoint",
+            "docs": [
+              "`StakeInfo.reward_per_token_lxr_stored` at the last settlement."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "lxr_rewards_pending",
+            "docs": [
+              "LXR rewards earned but not yet moved to the treasury."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_lxr_routed",
+            "type": "u64"
+          },
+          {
+            "name": "vote_start",
+            "type": "i64"
+          },
+          {
+            "name": "vote_end",
+            "type": "i64"
+          },
+          {
+            "name": "snapshot_total",
+            "type": "u64"
+          },
+          {
+            "name": "yes_weight",
+            "type": "u128"
+          },
+          {
+            "name": "no_weight",
+            "type": "u128"
+          },
+          {
+            "name": "yes_count",
+            "type": "u32"
+          },
+          {
+            "name": "no_count",
+            "type": "u32"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PartnerVote",
+      "docs": [
+        "One staker's vote on a docking request."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          },
+          {
+            "name": "support",
             "type": "bool"
           }
         ]
@@ -3465,6 +4174,226 @@
       }
     },
     {
+      "name": "PartnerBeneficiaryChanged",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "old",
+            "type": "pubkey"
+          },
+          {
+            "name": "new",
+            "type": "pubkey"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerBeneficiaryProposed",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "ready_at",
+            "type": "i64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerDeposited",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "sol",
+            "type": "u64"
+          },
+          {
+            "name": "lxr",
+            "type": "u64"
+          },
+          {
+            "name": "deposited_total",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerExited",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "sol",
+            "type": "u64"
+          },
+          {
+            "name": "sol_paid_now",
+            "type": "u64"
+          },
+          {
+            "name": "sol_queued",
+            "type": "u64"
+          },
+          {
+            "name": "lxr_returned",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerFinalized",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "approved",
+            "type": "bool"
+          },
+          {
+            "name": "quorum",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerPauseSet",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerRegistered",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "inbox",
+            "type": "pubkey"
+          },
+          {
+            "name": "vote_end",
+            "type": "i64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerRewardsRouted",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "lxr",
+            "type": "u64"
+          },
+          {
+            "name": "claim_effective",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerSolClaimed",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "beneficiary",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PartnerVoted",
+      "type": {
+        "fields": [
+          {
+            "name": "partner",
+            "type": "pubkey"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "support",
+            "type": "bool"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "docs": [
         "A contributor claimed earned SOL."
       ],
@@ -3845,6 +4774,136 @@
         18,
         45,
         192
+      ]
+    },
+    {
+      "name": "PartnerBeneficiaryChanged",
+      "discriminator": [
+        224,
+        157,
+        24,
+        119,
+        182,
+        95,
+        24,
+        249
+      ]
+    },
+    {
+      "name": "PartnerBeneficiaryProposed",
+      "discriminator": [
+        107,
+        39,
+        44,
+        167,
+        245,
+        223,
+        99,
+        156
+      ]
+    },
+    {
+      "name": "PartnerDeposited",
+      "discriminator": [
+        122,
+        108,
+        99,
+        198,
+        241,
+        207,
+        248,
+        181
+      ]
+    },
+    {
+      "name": "PartnerExited",
+      "discriminator": [
+        118,
+        195,
+        178,
+        166,
+        236,
+        12,
+        97,
+        197
+      ]
+    },
+    {
+      "name": "PartnerFinalized",
+      "discriminator": [
+        121,
+        4,
+        22,
+        23,
+        230,
+        251,
+        161,
+        243
+      ]
+    },
+    {
+      "name": "PartnerPauseSet",
+      "discriminator": [
+        34,
+        40,
+        58,
+        196,
+        240,
+        166,
+        225,
+        232
+      ]
+    },
+    {
+      "name": "PartnerRegistered",
+      "discriminator": [
+        17,
+        156,
+        161,
+        97,
+        14,
+        245,
+        207,
+        212
+      ]
+    },
+    {
+      "name": "PartnerRewardsRouted",
+      "discriminator": [
+        174,
+        89,
+        248,
+        5,
+        48,
+        152,
+        105,
+        59
+      ]
+    },
+    {
+      "name": "PartnerSolClaimed",
+      "discriminator": [
+        157,
+        223,
+        96,
+        147,
+        196,
+        29,
+        45,
+        95
+      ]
+    },
+    {
+      "name": "PartnerVoted",
+      "discriminator": [
+        208,
+        198,
+        129,
+        250,
+        120,
+        132,
+        214,
+        53
       ]
     },
     {
@@ -4317,6 +5376,46 @@
       "code": 6072,
       "name": "InvalidTicket",
       "msg": "Wrong refund ticket account"
+    },
+    {
+      "code": 6073,
+      "name": "PartnerNotApproved",
+      "msg": "The partner is not approved by the stakers (yet)"
+    },
+    {
+      "code": 6074,
+      "name": "PartnerPaused",
+      "msg": "The partner position is paused"
+    },
+    {
+      "code": 6075,
+      "name": "PartnerNothingToSweep",
+      "msg": "The inbox holds less than the minimum deposit"
+    },
+    {
+      "code": 6076,
+      "name": "PartnerExitLocked",
+      "msg": "Pause the position and wait the quiet period after the last deposit before leaving"
+    },
+    {
+      "code": 6077,
+      "name": "PartnerExitDust",
+      "msg": "The rest that would have to wait is below 0.001 SOL; choose a slightly different amount"
+    },
+    {
+      "code": 6078,
+      "name": "InvalidPartnerName",
+      "msg": "Partner name must be 1 to 32 bytes"
+    },
+    {
+      "code": 6079,
+      "name": "NotBeneficiary",
+      "msg": "Only the beneficiary of this partner position may do this"
+    },
+    {
+      "code": 6080,
+      "name": "BeneficiaryChangeNotReady",
+      "msg": "The beneficiary change is not ready yet"
     }
   ]
 }

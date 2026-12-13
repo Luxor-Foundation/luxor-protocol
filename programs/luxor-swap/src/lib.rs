@@ -227,6 +227,52 @@ pub mod luxor_swap {
         instructions::top_up_reserve(ctx, amount)
     }
 
+    // ---- partner docking module (see `states/partner.rs`) ----
+
+    /// A project asks to dock (bond); the stakers vote on it.
+    pub fn partner_register(ctx: Context<PartnerRegister>, name: String, beneficiary: Pubkey) -> Result<()> {
+        instructions::partner_register(ctx, name, beneficiary)
+    }
+
+    pub fn partner_vote(ctx: Context<PartnerVoteCast>, support: bool) -> Result<()> {
+        instructions::partner_vote(ctx, support)
+    }
+
+    pub fn partner_finalize(ctx: Context<PartnerFinalize>) -> Result<()> {
+        instructions::partner_finalize(ctx)
+    }
+
+    /// Sweep the partner's inbox into the protocol (anyone may call).
+    pub fn partner_deposit(ctx: Context<PartnerDeposit>) -> Result<()> {
+        instructions::partner_deposit(ctx)
+    }
+
+    /// Move the position's LXR rewards to the treasury as its contribution (anyone may call).
+    pub fn partner_route_rewards(ctx: Context<PartnerRouteRewards>) -> Result<()> {
+        instructions::partner_route_rewards(ctx)
+    }
+
+    pub fn partner_claim_sol(ctx: Context<PartnerClaimSol>) -> Result<()> {
+        instructions::partner_claim_sol(ctx)
+    }
+
+    pub fn partner_set_paused(ctx: Context<PartnerBeneficiary>, paused: bool) -> Result<()> {
+        instructions::partner_set_paused(ctx, paused)
+    }
+
+    pub fn partner_propose_beneficiary(ctx: Context<PartnerBeneficiary>, new_beneficiary: Pubkey) -> Result<()> {
+        instructions::partner_propose_beneficiary(ctx, new_beneficiary)
+    }
+
+    pub fn partner_accept_beneficiary(ctx: Context<PartnerAcceptBeneficiary>) -> Result<()> {
+        instructions::partner_accept_beneficiary(ctx)
+    }
+
+    /// Leave: LXR back to the treasury, 100 % of the deposited SOL to the beneficiary.
+    pub fn partner_exit(ctx: Context<PartnerExit>, sol_amount: u64, ticket_nonce: u64) -> Result<()> {
+        instructions::partner_exit(ctx, sol_amount, ticket_nonce)
+    }
+
     pub fn purchase(
         ctx: Context<Purchase>,
         lxr_to_purchase: u64,

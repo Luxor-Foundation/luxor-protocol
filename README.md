@@ -8,8 +8,8 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program | `e5d1eb1c89cc9c3a3053de413ba7ca52ddab7f56971346d3cbdddfc0e61b075c` |
-| Size | 1,257,896 bytes |
+| SHA-256 of the program | `e66c25691e2efb40b31ef695d358d046bd51b05f6af965e893ccea84aa3f17bd` |
+| Size | 1,474,040 bytes |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
 
@@ -42,6 +42,14 @@ There is no admin who can move user funds: every maintenance step can be trigger
 - **Reward Claim Takeover** (`propose_blacklist`, `vote_blacklist`, `finalize_blacklist`,
   `execute_blacklist`, `claim_blacklist_shares`): a community vote can hand the reward claim of LXR a
   holder already sold (10 % or more of the basis) to the voters. It never touches SOL.
+- **Partner docking** (`partner_register`, `partner_vote`, `partner_finalize`, `partner_deposit`,
+  `partner_route_rewards`, `partner_claim_sol`, `partner_set_paused`, `partner_propose_beneficiary`,
+  `partner_accept_beneficiary`, `partner_exit`): another project can send part of its fees to the protocol.
+  Stakers must approve each partner in a vote. The fees collect in an inbox that anyone can sweep into the
+  protocol stake; LXR for the position is bought at the pool price and held by the protocol. The position's
+  rewards go to the treasury as its contribution, and the partner's beneficiary collects the SOL income.
+  The beneficiary can only be changed after a waiting period (7 days on mainnet). On exit the partner gets
+  back 100 % of the deposited SOL: from the reserve right away, the rest as a refund ticket.
 - **Bonus from sold stakes** (`sync_bonus`): the rewards of stake that no longer has an owner go to
   positions above a threshold (5 SOL on devnet, 10 SOL on mainnet).
 - **One-time setup and handover** (`initialise_configs`, `claim_admin_stake`, `register_position`).
@@ -82,7 +90,7 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `e5d1eb1c89cc9c3a3053de413ba7ca52ddab7f56971346d3cbdddfc0e61b075c`.
+Both hashes must be `e66c25691e2efb40b31ef695d358d046bd51b05f6af965e893ccea84aa3f17bd`.
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -92,7 +100,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 50 unit tests (share accounting, bonus distribution, curve math, governance rules).
+runs the 57 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 

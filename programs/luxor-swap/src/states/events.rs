@@ -247,3 +247,25 @@ pub struct BlacklistExecuted { pub target: Pubkey, pub case_id: u64, pub moved_s
 #[event]
 #[cfg_attr(feature = "client", derive(Debug))]
 pub struct BlacklistSharesClaimed { pub target: Pubkey, pub voter: Pubkey, pub case_id: u64, pub shares: u64 }
+
+// ---- partner docking module ----
+#[event]
+pub struct PartnerRegistered { pub partner: Pubkey, pub beneficiary: Pubkey, pub inbox: Pubkey, pub vote_end: i64 }
+#[event]
+pub struct PartnerVoted { pub partner: Pubkey, pub voter: Pubkey, pub support: bool, pub weight: u64 }
+#[event]
+pub struct PartnerFinalized { pub partner: Pubkey, pub approved: bool, pub quorum: bool }
+#[event]
+pub struct PartnerDeposited { pub partner: Pubkey, pub sol: u64, pub lxr: u64, pub deposited_total: u64 }
+#[event]
+pub struct PartnerRewardsRouted { pub partner: Pubkey, pub lxr: u64, pub claim_effective: u64 }
+#[event]
+pub struct PartnerSolClaimed { pub partner: Pubkey, pub beneficiary: Pubkey, pub amount: u64 }
+#[event]
+pub struct PartnerPauseSet { pub partner: Pubkey, pub paused: bool }
+#[event]
+pub struct PartnerBeneficiaryProposed { pub partner: Pubkey, pub new_beneficiary: Pubkey, pub ready_at: i64 }
+#[event]
+pub struct PartnerBeneficiaryChanged { pub partner: Pubkey, pub old: Pubkey, pub new: Pubkey }
+#[event]
+pub struct PartnerExited { pub partner: Pubkey, pub beneficiary: Pubkey, pub sol: u64, pub sol_paid_now: u64, pub sol_queued: u64, pub lxr_returned: u64 }

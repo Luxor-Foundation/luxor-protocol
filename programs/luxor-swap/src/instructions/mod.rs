@@ -36,3 +36,6 @@ pub use blacklist_vote::*;
 
 pub mod sync_bonus;
 pub use sync_bonus::*;
+
+pub mod partner;
+pub use partner::*;

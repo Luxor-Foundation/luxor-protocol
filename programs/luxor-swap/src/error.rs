@@ -235,4 +235,28 @@ pub enum ErrorCode {
 
     #[msg("Wrong refund ticket account")]
     InvalidTicket,
+
+    #[msg("The partner is not approved by the stakers (yet)")]
+    PartnerNotApproved,
+
+    #[msg("The partner position is paused")]
+    PartnerPaused,
+
+    #[msg("The inbox holds less than the minimum deposit")]
+    PartnerNothingToSweep,
+
+    #[msg("Pause the position and wait the quiet period after the last deposit before leaving")]
+    PartnerExitLocked,
+
+    #[msg("The rest that would have to wait is below 0.001 SOL; choose a slightly different amount")]
+    PartnerExitDust,
+
+    #[msg("Partner name must be 1 to 32 bytes")]
+    InvalidPartnerName,
+
+    #[msg("Only the beneficiary of this partner position may do this")]
+    NotBeneficiary,
+
+    #[msg("The beneficiary change is not ready yet")]
+    BeneficiaryChangeNotReady,
 }
