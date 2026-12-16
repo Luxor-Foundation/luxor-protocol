@@ -156,6 +156,16 @@ pub mod luxor_swap {
         instructions::contribute_treasury(ctx, amount)
     }
 
+    /// Move queued treasury contributions into the treasury as far as there is room (permissionless).
+    pub fn drain_contribution_queue(ctx: Context<DrainContributionQueue>) -> Result<()> {
+        instructions::drain_contribution_queue(ctx)
+    }
+
+    /// Book a queued contribution that has entered the treasury into its owner's claim (permissionless).
+    pub fn activate_contribution(ctx: Context<ActivateContribution>) -> Result<()> {
+        instructions::activate_contribution(ctx)
+    }
+
     /// Pay the contributor's earned SOL.
     pub fn claim_provider_rewards(ctx: Context<ClaimProviderRewards>) -> Result<()> {
         instructions::claim_provider_rewards(ctx)

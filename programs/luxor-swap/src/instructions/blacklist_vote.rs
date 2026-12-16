@@ -5,6 +5,8 @@ use crate::states::*;
 use crate::PRECISION;
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
+use anchor_spl::token::Token;
+use anchor_spl::token_interface::{Mint, TokenAccount};
 
 /// Blacklist by vote (no admin). What it does: the target loses the reward entitlement of the part
 /// of its position that it has already sold (`sold` share of its LXR basis); the yes-voters receive
@@ -300,7 +302,7 @@ pub struct ExecuteBlacklist<'info> {
     pub executor: Signer<'info>,
     #[account(seeds = [GLOBAL_CONFIG_SEED.as_bytes()], bump)]
     pub global_config: Box<Account<'info, GlobalConfig>>,
-    #[account(address = global_config.stake_info)]
+    #[account(mut, address = global_config.stake_info)]
     pub stake_info: Box<Account<'info, StakeInfo>>,
     #[account(
         init_if_needed,
@@ -350,6 +352,26 @@ pub struct ExecuteBlacklist<'info> {
         space = BonusPosition::LEN,
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+    /// Reward vault: the target's forfeited rewards leave it (holding rule, as in `redeem`).
+    #[account(mut, address = global_config.lxr_reward_vault)]
+    pub luxor_reward_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full).
+    #[account(
+        init_if_needed,
+        payer = executor,
+        seeds = [TREASURY_QUEUE_VAULT_SEED.as_bytes()],
+        bump,
+        token::mint = luxor_mint,
+        token::authority = authority,
+        token::token_program = token_program,
+    )]
+    pub treasury_queue_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// CHECK: program authority PDA.
+    #[account(seeds = [crate::AUTH_SEED.as_bytes()], bump)]
+    pub authority: UncheckedAccount<'info>,
+    #[account(address = crate::luxor_mint::id() @ ErrorCode::InvalidLuxorMint)]
+    pub luxor_mint: Box<InterfaceAccount<'info, Mint>>,
+    pub token_program: Program<'info, Token>,
 }
 
 pub fn execute_blacklist(ctx: Context<ExecuteBlacklist>) -> Result<()> {
@@ -385,8 +407,15 @@ pub fn execute_blacklist(ctx: Context<ExecuteBlacklist>) -> Result<()> {
     }
     require!(within_epoch_cap(gov.moved_this_epoch, moved, ctx.accounts.stake_info.total_staked_sol), ErrorCode::EpochCapExceeded);
 
-    // settle the target's open rewards with the OLD shares, then hand the part over
-    settle(tu, eff, idx)?;
+    // settle the target's open rewards with the OLD shares (holding rule, as in `redeem`), then hand the part over
+    let gained = (eff as u128)
+        .checked_mul(idx.checked_sub(tu.lxr_reward_per_token_completed).ok_or(ErrorCode::MathOverflow)?)
+        .ok_or(ErrorCode::MathOverflow)?
+        / PRECISION;
+    let (kept, forfeited) = crate::utils::holding_cut(u64::try_from(gained).map_err(|_| error!(ErrorCode::MathOverflow))?, wallet, eff_base);
+    tu.lxr_rewards_pending = tu.lxr_rewards_pending.checked_add(kept).ok_or(ErrorCode::MathOverflow)?;
+    tu.lxr_reward_per_token_completed = idx;
+    tu.total_lxr_forfeited = tu.total_lxr_forfeited.checked_add(forfeited).ok_or(ErrorCode::MathOverflow)?;
     adj.shares_out = adj.shares_out.checked_add(moved).ok_or(ErrorCode::MathOverflow)?;
     adj.base_out = adj
         .base_out
@@ -397,6 +426,20 @@ pub fn execute_blacklist(ctx: Context<ExecuteBlacklist>) -> Result<()> {
     case.status = STATUS_EXECUTED;
     case.cooldown_until = clock.unix_timestamp.checked_add(PROPOSAL_COOLDOWN_SECS).ok_or(ErrorCode::MathOverflow)?;
     emit!(BlacklistExecuted { target: case.target, case_id: case.case_id, moved_shares: moved });
+    if forfeited > 0 {
+        let si = &mut ctx.accounts.stake_info;
+        si.total_lxr_forfeited = si.total_lxr_forfeited.checked_add(forfeited).ok_or(ErrorCode::MathOverflow)?;
+        crate::utils::transfer_from_pool_vault_to_user(
+            ctx.accounts.authority.to_account_info(),
+            ctx.accounts.luxor_reward_vault.to_account_info(),
+            ctx.accounts.treasury_queue_vault.to_account_info(),
+            ctx.accounts.luxor_mint.to_account_info(),
+            ctx.accounts.token_program.to_account_info(),
+            forfeited,
+            ctx.accounts.luxor_mint.decimals,
+            &[&[crate::AUTH_SEED.as_bytes(), &[ctx.bumps.authority]]],
+        )?;
+    }
     {
         let shares = ctx.accounts.target_adjust.effective_shares(ctx.accounts.target_user.total_staked_sol);
         let u = &ctx.accounts.target_user;

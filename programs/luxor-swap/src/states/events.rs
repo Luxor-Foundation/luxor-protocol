@@ -301,3 +301,34 @@ pub struct TreasuryQueueDrained {
     pub lxr_moved: u64,
     pub lxr_waiting: u64,
 }
+
+/// A treasury contribution did not fit into the full treasury and joined the contribution queue.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ContributionQueued {
+    pub owner: Pubkey,
+    pub amount: u64,
+    /// Queue position (running total of queued LXR up to this contribution).
+    pub position: u64,
+    /// Queued LXR moved into the treasury right away.
+    pub moved: u64,
+    /// LXR of this wallet booked into its claim right away.
+    pub booked: u64,
+}
+
+/// Queued contributions moved into the treasury.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ContributionQueueDrained {
+    pub lxr_moved: u64,
+    pub lxr_waiting: u64,
+}
+
+/// A queued contribution that entered the treasury was booked into its owner's claim.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ContributionActivated {
+    pub owner: Pubkey,
+    pub amount: u64,
+    pub claim_effective: u64,
+}

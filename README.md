@@ -8,8 +8,8 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program | `d8deefe208598f62d6e5e33b565ab4959eb2798b9613552892e6cd65234ad21a` |
-| Size | 1,639,976 bytes |
+| SHA-256 of the program | `40462412648d558600966e8efe8f02e8adf1d2573194ad7e730bf97daf5a506b` |
+| Size | 1,740,056 bytes |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
 
@@ -32,7 +32,8 @@ There is no admin who can move user funds: every maintenance step can be trigger
 - **Buybacks** (`buyback`): staking rewards buy LXR in the pool in small steps, limited by a
   time-weighted price check and a share of the pool depth, and the LXR is distributed to reward shares.
 - **Collect rewards** (`redeem`): your share of every buyback. The claim only counts for the LXR
-  you still hold from what you bought (your basis).
+  you still hold from what you bought (your basis). The same holding rule applies whenever open rewards
+  are booked for later (a further swap, an executed takeover); the cut part goes to the treasury.
 - **Exit through the treasury** (`exit_to_treasury`, `exit_buyback`, `drain_treasury_queue`): you give your
   LXR back to the treasury and receive the fair basis of your purchase in SOL. The reserve pays what it can
   right away, the rest is queued as a refund ticket and paid in order. Half of the purchase premium is booked
@@ -47,8 +48,10 @@ There is no admin who can move user funds: every maintenance step can be trigger
   accounts; the rent for the split comes from a refill fund, and the step never makes a swap or exit fail.
   A piece in transit still counts as cover for waiting tickets. `grow_reserve_state` is a one-time
   migration that grows an older reserve account to the current layout.
-- **Treasury contributions** (`contribute_treasury`, `claim_provider_rewards`): holders can add LXR to
-  the treasury and earn SOL from a fee stake.
+- **Treasury contributions** (`contribute_treasury`, `claim_provider_rewards`, `drain_contribution_queue`,
+  `activate_contribution`): holders can add LXR to the treasury and earn SOL from a fee stake. When the
+  treasury is full, the LXR wait in a line behind the exit queue and move in as room appears (first come,
+  first served). LXR in the line cannot be taken back and earn from the moment they arrive.
 - **Reward Claim Takeover** (`propose_blacklist`, `vote_blacklist`, `finalize_blacklist`,
   `execute_blacklist`, `claim_blacklist_shares`): a community vote can hand the reward claim of LXR a
   holder already sold (10 % or more of the basis) to the voters. It never touches SOL.
@@ -100,7 +103,7 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `d8deefe208598f62d6e5e33b565ab4959eb2798b9613552892e6cd65234ad21a`.
+Both hashes must be `40462412648d558600966e8efe8f02e8adf1d2573194ad7e730bf97daf5a506b`.
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -110,7 +113,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 63 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill).
+runs the 68 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 

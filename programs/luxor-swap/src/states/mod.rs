@@ -45,3 +45,6 @@ pub use bonus::*;
 
 pub mod partner;
 pub use partner::*;
+
+pub mod contribution_queue;
+pub use contribution_queue::*;

@@ -388,6 +388,9 @@ pub struct PartnerRouteRewards<'info> {
     /// CHECK: LXR waiting line in front of the treasury (may not exist yet); it goes first.
     #[account(seeds = [TREASURY_QUEUE_VAULT_SEED.as_bytes()], bump)]
     pub treasury_queue_vault: UncheckedAccount<'info>,
+    /// CHECK: queued treasury contributions (may not exist yet); they go before partner rewards too.
+    #[account(seeds = [CONTRIBUTION_QUEUE_VAULT_SEED.as_bytes()], bump)]
+    pub contribution_queue_vault: UncheckedAccount<'info>,
 
     #[account(address = crate::luxor_mint::id() @ ErrorCode::InvalidLuxorMint)]
     pub luxor_mint: Box<InterfaceAccount<'info, Mint>>,
@@ -401,7 +404,8 @@ pub fn partner_route_rewards(ctx: Context<PartnerRouteRewards>) -> Result<()> {
     let pool = &mut ctx.accounts.treasury_pool;
     require!(!pool.cycle_active, ErrorCode::CycleActive);
     // as much as the treasury cap and the reward vault allow; the rest waits for the next call
-    let queued = crate::instructions::exit_to_treasury::queued_lxr(&ctx.accounts.treasury_queue_vault.to_account_info());
+    let queued = crate::instructions::exit_to_treasury::queued_lxr(&ctx.accounts.treasury_queue_vault.to_account_info())
+        .saturating_add(crate::instructions::exit_to_treasury::queued_lxr(&ctx.accounts.contribution_queue_vault.to_account_info()));
     let room = crate::instructions::exit_to_treasury::room_after_queue(ctx.accounts.luxor_vault.amount, queued);
     let amount = p.lxr_rewards_pending.min(room).min(ctx.accounts.luxor_reward_vault.amount);
     require_gt!(amount, 0, ErrorCode::NoRewardsToClaim);

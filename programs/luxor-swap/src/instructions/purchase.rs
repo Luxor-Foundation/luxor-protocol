@@ -1,6 +1,7 @@
 use crate::curve::{CurveCalculator, FEE_RATE_DENOMINATOR_VALUE};
 use crate::error::ErrorCode;
 use crate::utils::transfer_from_pool_vault_to_user;
+use crate::constants::TREASURY_QUEUE_VAULT_SEED;
 use crate::{states::*, PRECISION};
 use crate::sp::stake::state::StakeStateV2;
 use anchor_lang::{prelude::*, solana_program};
@@ -218,6 +219,22 @@ pub struct Purchase<'info> {
         space = BonusPosition::LEN,
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+
+    /// Reward vault: forfeited rewards of a wallet that holds less than its basis leave it.
+    #[account(mut, address = global_config.lxr_reward_vault)]
+    pub luxor_reward_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+
+    /// Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full).
+    #[account(
+        init_if_needed,
+        payer = owner,
+        seeds = [TREASURY_QUEUE_VAULT_SEED.as_bytes()],
+        bump,
+        token::mint = luxor_mint,
+        token::authority = authority,
+        token::token_program = token_program,
+    )]
+    pub treasury_queue_vault: Box<InterfaceAccount<'info, TokenAccount>>,
 }
 
 /// Purchase LXR with SOL and immediately delegate the deposited SOL as stake.
@@ -499,6 +516,7 @@ pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase
     ctx.accounts.share_adjust.owner = ctx.accounts.owner.key();
     ctx.accounts.share_adjust.bump = ctx.bumps.share_adjust;
     let position_before = (user_stake_info.base_lxr_holdings, user_stake_info.total_staked_sol);
+    let mut forfeited_rewards = 0u64;
     if user_stake_info.owner == Pubkey::default() {
         user_stake_info.owner = ctx.accounts.owner.key();
         user_stake_info.bump = ctx.bumps.user_stake_info;
@@ -514,9 +532,17 @@ pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase
         .checked_mul(reward_per_token_lxr_pending_user).unwrap()
         .checked_div(PRECISION).unwrap() as u64;
 
+        // holding rule, as in `redeem`: what is booked here is paid later without another cut
+        let eff_base = ctx.accounts.share_adjust.effective_base(user_stake_info.base_lxr_holdings);
+        let (kept, forfeited) = crate::utils::holding_cut(lxr_rewards_to_claim_user, ctx.accounts.owner_lxr_token.amount, eff_base);
         user_stake_info.lxr_rewards_pending = user_stake_info.lxr_rewards_pending
-        .checked_add(lxr_rewards_to_claim_user).unwrap();
+        .checked_add(kept).unwrap();
         user_stake_info.lxr_reward_per_token_completed = stake_info.reward_per_token_lxr_stored;
+        if forfeited > 0 {
+            user_stake_info.total_lxr_forfeited = user_stake_info.total_lxr_forfeited.checked_add(forfeited).unwrap();
+            stake_info.total_lxr_forfeited = stake_info.total_lxr_forfeited.checked_add(forfeited).unwrap();
+            forfeited_rewards = forfeited;
+        }
 
     }
     user_stake_info.total_staked_sol = user_stake_info.total_staked_sol
@@ -537,6 +563,20 @@ pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase
     // --- Contributors' claims shrink in step with their LXR being sold ---
     ctx.accounts.treasury_pool.ensure_init(ctx.bumps.treasury_pool);
     ctx.accounts.treasury_pool.on_lxr_sold(lxr_to_purchase, ctx.accounts.luxor_vault.amount);
+
+    // --- Forfeited rewards (holding rule) from the reward vault to the waiting line in front of the treasury ---
+    if forfeited_rewards > 0 {
+        transfer_from_pool_vault_to_user(
+            ctx.accounts.authority.to_account_info(),
+            ctx.accounts.luxor_reward_vault.to_account_info(),
+            ctx.accounts.treasury_queue_vault.to_account_info(),
+            ctx.accounts.luxor_mint.to_account_info(),
+            ctx.accounts.token_program.to_account_info(),
+            forfeited_rewards,
+            ctx.accounts.luxor_mint.decimals,
+            &[&[crate::AUTH_SEED.as_bytes(), &[ctx.bumps.authority]]],
+        )?;
+    }
 
     // --- Transfer purchased LXR from treasury vault to user ATA ---
     transfer_from_pool_vault_to_user(

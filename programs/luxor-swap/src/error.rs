@@ -268,4 +268,10 @@ pub enum ErrorCode {
 
     #[msg("The reserve state already has the current size")]
     NothingToMigrate,
+
+    #[msg("This queued contribution has not entered the treasury yet")]
+    ContributionNotArrived,
+
+    #[msg("This wallet already has a contribution waiting in the queue")]
+    QueuedContributionPending,
 }

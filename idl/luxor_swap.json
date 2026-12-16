@@ -469,6 +469,21 @@
           "name": "treasury_queue_vault"
         },
         {
+          "name": "contribution_queue",
+          "writable": true
+        },
+        {
+          "name": "contribution_queue_vault",
+          "writable": true
+        },
+        {
+          "name": "queued_contribution",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
           "name": "luxor_mint"
         },
         {
@@ -488,6 +503,97 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "drain_contribution_queue",
+      "docs": [
+        "Move queued treasury contributions into the treasury as far as there is room (permissionless)."
+      ],
+      "discriminator": [
+        156,
+        243,
+        184,
+        90,
+        6,
+        90,
+        242,
+        145
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "treasury_pool",
+          "writable": true
+        },
+        {
+          "name": "contribution_queue",
+          "writable": true
+        },
+        {
+          "name": "contribution_queue_vault",
+          "writable": true
+        },
+        {
+          "name": "treasury_queue_vault"
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "activate_contribution",
+      "docs": [
+        "Book a queued contribution that has entered the treasury into its owner's claim (permissionless)."
+      ],
+      "discriminator": [
+        187,
+        175,
+        174,
+        96,
+        216,
+        247,
+        222,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "treasury_pool"
+        },
+        {
+          "name": "contribution_queue"
+        },
+        {
+          "name": "queued_contribution",
+          "writable": true
+        },
+        {
+          "name": "contribution",
+          "writable": true
+        }
+      ],
+      "args": []
     },
     {
       "name": "claim_provider_rewards",
@@ -703,7 +809,8 @@
           "name": "global_config"
         },
         {
-          "name": "stake_info"
+          "name": "stake_info",
+          "writable": true
         },
         {
           "name": "gov_state",
@@ -740,6 +847,29 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "docs": [
+            "Reward vault: the target's forfeited rewards leave it (holding rule, as in `redeem`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury_queue_vault",
+          "docs": [
+            "Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
         }
       ],
       "args": []
@@ -1927,6 +2057,9 @@
           "name": "treasury_queue_vault"
         },
         {
+          "name": "contribution_queue_vault"
+        },
+        {
           "name": "luxor_mint"
         },
         {
@@ -2378,6 +2511,20 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "docs": [
+            "Reward vault: forfeited rewards of a wallet that holds less than its basis leave it."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury_queue_vault",
+          "docs": [
+            "Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full)."
+          ],
+          "writable": true
         }
       ],
       "args": [
@@ -2594,6 +2741,32 @@
         22,
         153,
         202
+      ]
+    },
+    {
+      "name": "ContributionQueue",
+      "discriminator": [
+        57,
+        126,
+        95,
+        229,
+        179,
+        24,
+        18,
+        70
+      ]
+    },
+    {
+      "name": "QueuedContribution",
+      "discriminator": [
+        176,
+        106,
+        228,
+        5,
+        58,
+        199,
+        39,
+        17
       ]
     },
     {
@@ -2930,6 +3103,140 @@
             "name": "fee_new",
             "docs": [
               "Rewards that stay staked and join the fee principal."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Arrival",
+      "docs": [
+        "One move of queued contributions into the treasury: the pool's state at that moment."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "out_after",
+            "docs": [
+              "`ContributionQueue.out_total` after this move."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "decay_factor",
+            "docs": [
+              "`TreasuryPool.decay_factor` right after the move."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "reward_index",
+            "docs": [
+              "`TreasuryPool.provider_reward_index` at the move."
+            ],
+            "type": "u128"
+          },
+          {
+            "name": "pool_epoch",
+            "docs": [
+              "`TreasuryPool.epoch` at the move."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ContributionQueue",
+      "docs": [
+        "Waiting line for treasury contributions that do not fit into the full treasury (5 M LXR).",
+        "",
+        "Contributions are first come, first served: a contribution's position is the running total of",
+        "everything queued up to and including it (`QueuedContribution.end`). It has arrived once",
+        "`out_total` reaches that position. LXR returned by sellers keep going first (exit waiting line).",
+        "A queued contribution earns nothing until it has arrived; from then on it earns like any other."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "in_total",
+            "docs": [
+              "LXR ever put into the contribution queue."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "out_total",
+            "docs": [
+              "LXR ever moved from the contribution queue into the treasury."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "head",
+            "docs": [
+              "Next slot of `arrivals` to write."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "docs": [
+              "Filled slots of `arrivals` (at most `ARRIVAL_SLOTS`)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "arrivals",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Arrival"
+                  }
+                },
+                16
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "QueuedContribution",
+      "docs": [
+        "A contribution of one wallet that waits in the contribution queue (at most one per wallet at a time,",
+        "so it occupies the queue positions `end - amount` to `end` in one piece)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "LXR waiting (0 = nothing queued)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "end",
+            "docs": [
+              "Queue position: `ContributionQueue.in_total` right after this contribution joined."
             ],
             "type": "u64"
           }
@@ -4247,6 +4554,88 @@
       }
     },
     {
+      "docs": [
+        "A queued contribution that entered the treasury was booked into its owner's claim."
+      ],
+      "name": "ContributionActivated",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "claim_effective",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Queued contributions moved into the treasury."
+      ],
+      "name": "ContributionQueueDrained",
+      "type": {
+        "fields": [
+          {
+            "name": "lxr_moved",
+            "type": "u64"
+          },
+          {
+            "name": "lxr_waiting",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "A treasury contribution did not fit into the full treasury and joined the contribution queue."
+      ],
+      "name": "ContributionQueued",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Queue position (running total of queued LXR up to this contribution)."
+            ],
+            "name": "position",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Queued LXR moved into the treasury right away."
+            ],
+            "name": "moved",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "LXR of this wallet booked into its claim right away."
+            ],
+            "name": "booked",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "ExitBuybackDone",
       "type": {
         "fields": [
@@ -5132,6 +5521,45 @@
       ]
     },
     {
+      "name": "ContributionActivated",
+      "discriminator": [
+        239,
+        19,
+        127,
+        108,
+        82,
+        13,
+        46,
+        63
+      ]
+    },
+    {
+      "name": "ContributionQueueDrained",
+      "discriminator": [
+        41,
+        182,
+        41,
+        67,
+        147,
+        166,
+        197,
+        40
+      ]
+    },
+    {
+      "name": "ContributionQueued",
+      "discriminator": [
+        158,
+        184,
+        121,
+        181,
+        187,
+        128,
+        36,
+        82
+      ]
+    },
+    {
       "name": "ExitBuybackDone",
       "discriminator": [
         214,
@@ -5877,6 +6305,16 @@
       "code": 6083,
       "name": "NothingToMigrate",
       "msg": "The reserve state already has the current size"
+    },
+    {
+      "code": 6084,
+      "name": "ContributionNotArrived",
+      "msg": "This queued contribution has not entered the treasury yet"
+    },
+    {
+      "code": 6085,
+      "name": "QueuedContributionPending",
+      "msg": "This wallet already has a contribution waiting in the queue"
     }
   ]
 }

@@ -39,3 +39,27 @@ impl DownCast for u128 {
         }
     }
 }
+
+/// Holding rule for LXR rewards: a wallet that holds less than its LXR basis keeps only that share of
+/// the rewards it earned; the rest is forfeited. Returns (kept, forfeited). Same rule as `redeem`.
+pub fn holding_cut(rewards: u64, holdings: u64, base: u64) -> (u64, u64) {
+    if base == 0 || holdings >= base {
+        return (rewards, 0);
+    }
+    let kept = (holdings as u128 * rewards as u128 / base as u128) as u64;
+    (kept, rewards - kept)
+}
+
+#[cfg(test)]
+mod holding_cut_tests {
+    use super::holding_cut;
+
+    #[test]
+    fn keeps_the_share_still_held() {
+        assert_eq!(holding_cut(100, 1000, 1000), (100, 0));
+        assert_eq!(holding_cut(100, 2000, 1000), (100, 0));
+        assert_eq!(holding_cut(100, 250, 1000), (25, 75));
+        assert_eq!(holding_cut(100, 0, 1000), (0, 100));
+        assert_eq!(holding_cut(100, 5, 0), (100, 0)); // nothing left to hold
+    }
+}
