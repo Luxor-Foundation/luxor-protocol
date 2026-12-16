@@ -259,4 +259,13 @@ pub enum ErrorCode {
 
     #[msg("The beneficiary change is not ready yet")]
     BeneficiaryChangeNotReady,
+
+    #[msg("No exit buyback is due, or the reserve has no free SOL for it right now")]
+    ExitBuybackNothing,
+
+    #[msg("The treasury waiting line is empty or the treasury is full")]
+    TreasuryQueueNothingToMove,
+
+    #[msg("The reserve state already has the current size")]
+    NothingToMigrate,
 }

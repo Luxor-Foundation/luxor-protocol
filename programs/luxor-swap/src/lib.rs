@@ -147,7 +147,7 @@ pub mod luxor_swap {
 
     /// Move orphan principal (stake of refunded, exited users) back into the SOL
     /// reserve, in pieces of at least 1 SOL. Permissionless, one step per call.
-    pub fn refill_reserve(ctx: Context<RefillReserve>) -> Result<()> {
+    pub fn refill_reserve<'info>(ctx: Context<'info, RefillReserve<'info>>) -> Result<()> {
         instructions::refill_reserve(ctx)
     }
 
@@ -212,13 +212,34 @@ pub mod luxor_swap {
         instructions::sell_with_refund(ctx, lxr_amount, ticket_nonce)
     }
 
+    /// Exit through the treasury: LXR back to the treasury (waiting line first), fair basis paid in SOL,
+    /// half the premium booked for an LXR buyback into the treasury.
+    pub fn exit_to_treasury<'info>(ctx: Context<'info, ExitToTreasury<'info>>, lxr_amount: u64, ticket_nonce: u64) -> Result<()> {
+        instructions::exit_to_treasury(ctx, lxr_amount, ticket_nonce)
+    }
+
+    /// Spend booked exit surplus from the free reserve on LXR for the treasury (permissionless).
+    pub fn exit_buyback(ctx: Context<ExitBuyback>) -> Result<()> {
+        instructions::exit_buyback(ctx)
+    }
+
+    /// One-time migration: grows an existing reserve state by the two exit-buyback fields (permissionless).
+    pub fn grow_reserve_state(ctx: Context<GrowReserveState>) -> Result<()> {
+        instructions::grow_reserve_state(ctx)
+    }
+
+    /// Move waiting LXR into the treasury as far as the 5 M cap allows (permissionless).
+    pub fn drain_treasury_queue(ctx: Context<DrainTreasuryQueue>) -> Result<()> {
+        instructions::drain_treasury_queue(ctx)
+    }
+
     /// Assign money that reached the refund reserve outside the normal paths to waiting tickets.
     pub fn sync_reserve(ctx: Context<SyncReserve>) -> Result<()> {
         instructions::sync_reserve(ctx)
     }
 
     /// Pay what the refund queue has released for one ticket (anyone may call; the owner receives it).
-    pub fn claim_refund_ticket(ctx: Context<ClaimRefundTicket>) -> Result<()> {
+    pub fn claim_refund_ticket<'info>(ctx: Context<'info, ClaimRefundTicket<'info>>) -> Result<()> {
         instructions::claim_refund_ticket(ctx)
     }
 
@@ -273,8 +294,8 @@ pub mod luxor_swap {
         instructions::partner_exit(ctx, sol_amount, ticket_nonce)
     }
 
-    pub fn purchase(
-        ctx: Context<Purchase>,
+    pub fn purchase<'info>(
+        ctx: Context<'info, Purchase<'info>>,
         lxr_to_purchase: u64,
         max_sol_amount: u64,
     ) -> Result<()> {

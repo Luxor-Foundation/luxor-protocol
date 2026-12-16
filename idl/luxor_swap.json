@@ -466,6 +466,9 @@
           "writable": true
         },
         {
+          "name": "treasury_queue_vault"
+        },
+        {
           "name": "luxor_mint"
         },
         {
@@ -1199,6 +1202,298 @@
       ]
     },
     {
+      "name": "exit_to_treasury",
+      "docs": [
+        "Exit through the treasury: LXR back to the treasury (waiting line first), fair basis paid in SOL,",
+        "half the premium booked for an LXR buyback into the treasury."
+      ],
+      "discriminator": [
+        214,
+        151,
+        215,
+        169,
+        243,
+        41,
+        42,
+        107
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "user_stake_info",
+          "writable": true
+        },
+        {
+          "name": "position_lock",
+          "writable": true
+        },
+        {
+          "name": "share_adjust",
+          "writable": true
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "queue_state",
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "writable": true
+        },
+        {
+          "name": "stake_info",
+          "writable": true
+        },
+        {
+          "name": "luxor_reward_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "docs": [
+            "LXR treasury vault."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury_queue_vault",
+          "docs": [
+            "Waiting line in front of the treasury."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "owner_lxr_token",
+          "writable": true
+        },
+        {
+          "name": "owner_wsol_token",
+          "docs": [
+            "Receives the payout (WSOL)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "sol_treasury_vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        },
+        {
+          "name": "bonus_state",
+          "writable": true
+        },
+        {
+          "name": "bonus_position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "lxr_amount",
+          "type": "u64"
+        },
+        {
+          "name": "ticket_nonce",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "exit_buyback",
+      "docs": [
+        "Spend booked exit surplus from the free reserve on LXR for the treasury (permissionless)."
+      ],
+      "discriminator": [
+        218,
+        109,
+        132,
+        132,
+        85,
+        235,
+        3,
+        2
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone (bot, user). Pays only the transaction fee."
+          ],
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "queue_state"
+        },
+        {
+          "name": "sol_treasury_vault",
+          "docs": [
+            "SOL reserve (WSOL, owned by the program authority): input of the swap."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury_queue_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "pool_state",
+          "writable": true
+        },
+        {
+          "name": "amm_config"
+        },
+        {
+          "name": "raydium_authority"
+        },
+        {
+          "name": "token_0_vault",
+          "writable": true
+        },
+        {
+          "name": "token_1_vault",
+          "writable": true
+        },
+        {
+          "name": "observation_state",
+          "writable": true
+        },
+        {
+          "name": "cp_swap_program"
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "grow_reserve_state",
+      "docs": [
+        "One-time migration: grows an existing reserve state by the two exit-buyback fields (permissionless)."
+      ],
+      "discriminator": [
+        55,
+        187,
+        221,
+        65,
+        31,
+        222,
+        109,
+        61
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone; pays the extra rent (a few thousand lamports)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "reserve_state",
+          "docs": [
+            "because the old size cannot be read as the new struct."
+          ],
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "drain_treasury_queue",
+      "docs": [
+        "Move waiting LXR into the treasury as far as the 5 M cap allows (permissionless)."
+      ],
+      "discriminator": [
+        244,
+        149,
+        205,
+        44,
+        128,
+        127,
+        6,
+        115
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "treasury_queue_vault",
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "sync_reserve",
       "docs": [
         "Assign money that reached the refund reserve outside the normal paths to waiting tickets."
@@ -1627,6 +1922,9 @@
         },
         {
           "name": "authority"
+        },
+        {
+          "name": "treasury_queue_vault"
         },
         {
           "name": "luxor_mint"
@@ -3320,6 +3618,28 @@
               "would be counted twice."
             ],
             "type": "u64"
+          },
+          {
+            "name": "exit_buyback_pending",
+            "docs": [
+              "SOL of exit surpluses that still has to buy LXR back for the treasury (`exit_buyback`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_exit_buyback",
+            "docs": [
+              "SOL spent on exit buybacks so far (statistics)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "refill_in_transit",
+            "docs": [
+              "Piece split off the stake for a refill that has not reached the reserve yet (between step 1",
+              "and step 3). It already left `orphan_principal` but still backs the waiting tickets."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -3921,6 +4241,77 @@
             ],
             "name": "redeem_enabled",
             "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ExitBuybackDone",
+      "type": {
+        "fields": [
+          {
+            "name": "sol_in",
+            "type": "u64"
+          },
+          {
+            "name": "lxr_out",
+            "type": "u64"
+          },
+          {
+            "name": "pending_after",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ExitedToTreasury",
+      "type": {
+        "fields": [
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "LXR handed back to the treasury (or its waiting line)."
+            ],
+            "name": "lxr_returned",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL originally paid for this share."
+            ],
+            "name": "sol_basis",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL owed to the user (the pool-priced fair basis)."
+            ],
+            "name": "sol_fair",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Paid at once / waiting in the refund queue."
+            ],
+            "name": "sol_paid",
+            "type": "u64"
+          },
+          {
+            "name": "sol_queued",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Part of the surplus booked for the LXR buyback into the treasury."
+            ],
+            "name": "sol_buyback",
+            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4594,6 +4985,22 @@
       }
     },
     {
+      "name": "TreasuryQueueDrained",
+      "type": {
+        "fields": [
+          {
+            "name": "lxr_moved",
+            "type": "u64"
+          },
+          {
+            "name": "lxr_waiting",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "docs": [
         "Emitted when a user is blacklisted, forfeiting their pending rewards."
       ],
@@ -4722,6 +5129,32 @@
         19,
         198,
         194
+      ]
+    },
+    {
+      "name": "ExitBuybackDone",
+      "discriminator": [
+        214,
+        118,
+        252,
+        68,
+        7,
+        186,
+        32,
+        65
+      ]
+    },
+    {
+      "name": "ExitedToTreasury",
+      "discriminator": [
+        120,
+        134,
+        240,
+        129,
+        228,
+        252,
+        86,
+        70
       ]
     },
     {
@@ -4995,6 +5428,19 @@
         77,
         135,
         108
+      ]
+    },
+    {
+      "name": "TreasuryQueueDrained",
+      "discriminator": [
+        14,
+        247,
+        42,
+        41,
+        126,
+        87,
+        211,
+        214
       ]
     },
     {
@@ -5416,6 +5862,21 @@
       "code": 6080,
       "name": "BeneficiaryChangeNotReady",
       "msg": "The beneficiary change is not ready yet"
+    },
+    {
+      "code": 6081,
+      "name": "ExitBuybackNothing",
+      "msg": "No exit buyback is due, or the reserve has no free SOL for it right now"
+    },
+    {
+      "code": 6082,
+      "name": "TreasuryQueueNothingToMove",
+      "msg": "The treasury waiting line is empty or the treasury is full"
+    },
+    {
+      "code": 6083,
+      "name": "NothingToMigrate",
+      "msg": "The reserve state already has the current size"
     }
   ]
 }

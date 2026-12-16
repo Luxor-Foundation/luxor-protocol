@@ -385,6 +385,10 @@ pub struct PartnerRouteRewards<'info> {
     /// CHECK: program authority PDA (signs the transfer).
     #[account(seeds = [AUTH_SEED.as_bytes()], bump)]
     pub authority: UncheckedAccount<'info>,
+    /// CHECK: LXR waiting line in front of the treasury (may not exist yet); it goes first.
+    #[account(seeds = [TREASURY_QUEUE_VAULT_SEED.as_bytes()], bump)]
+    pub treasury_queue_vault: UncheckedAccount<'info>,
+
     #[account(address = crate::luxor_mint::id() @ ErrorCode::InvalidLuxorMint)]
     pub luxor_mint: Box<InterfaceAccount<'info, Mint>>,
     pub token_program: Program<'info, Token>,
@@ -397,7 +401,8 @@ pub fn partner_route_rewards(ctx: Context<PartnerRouteRewards>) -> Result<()> {
     let pool = &mut ctx.accounts.treasury_pool;
     require!(!pool.cycle_active, ErrorCode::CycleActive);
     // as much as the treasury cap and the reward vault allow; the rest waits for the next call
-    let room = MAX_LXR_TREASURY.saturating_sub(ctx.accounts.luxor_vault.amount);
+    let queued = crate::instructions::exit_to_treasury::queued_lxr(&ctx.accounts.treasury_queue_vault.to_account_info());
+    let room = crate::instructions::exit_to_treasury::room_after_queue(ctx.accounts.luxor_vault.amount, queued);
     let amount = p.lxr_rewards_pending.min(room).min(ctx.accounts.luxor_reward_vault.amount);
     require_gt!(amount, 0, ErrorCode::NoRewardsToClaim);
 
@@ -644,7 +649,7 @@ pub fn partner_exit(ctx: Context<PartnerExit>, sol_amount: u64, ticket_nonce: u6
 
     if queued > 0 {
         let q = &mut ctx.accounts.queue_state;
-        require!(q.unreleased().checked_add(queued).ok_or(ErrorCode::MathOverflow)? <= rs.orphan_principal, ErrorCode::RefundQueueFull);
+        require!(q.unreleased().checked_add(queued).ok_or(ErrorCode::MathOverflow)? <= rs.queue_cover(), ErrorCode::RefundQueueFull);
         let id = q.ticket_count;
         let owner_key = ctx.accounts.beneficiary.key();
         let nonce_bytes = ticket_nonce.to_le_bytes();

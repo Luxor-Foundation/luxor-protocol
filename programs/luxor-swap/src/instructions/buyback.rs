@@ -475,11 +475,11 @@ fn swap_and_index(ctx: &mut Context<Buyback>, now: i64) -> Result<(u64, u64)> {
     Ok((amount_in, lxr_bought))
 }
 
-const POOL_FEE_NUM: u128 = 9975;
-const POOL_FEE_DEN: u128 = 10_000;
+pub const POOL_FEE_NUM: u128 = 9975;
+pub const POOL_FEE_DEN: u128 = 10_000;
 
 /// Integer square root (Newton).
-fn isqrt(n: u128) -> u128 {
+pub fn isqrt(n: u128) -> u128 {
     if n < 2 {
         return n;
     }

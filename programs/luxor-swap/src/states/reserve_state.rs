@@ -32,10 +32,17 @@ pub struct ReserveState {
     /// in the buyback divisor when the stake is moved to the reserve, otherwise the voters' shares
     /// would be counted twice.
     pub divisor_exempt: u64,
+    /// SOL of exit surpluses that still has to buy LXR back for the treasury (`exit_buyback`).
+    pub exit_buyback_pending: u64,
+    /// SOL spent on exit buybacks so far (statistics).
+    pub total_exit_buyback: u64,
+    /// Piece split off the stake for a refill that has not reached the reserve yet (between step 1
+    /// and step 3). It already left `orphan_principal` but still backs the waiting tickets.
+    pub refill_in_transit: u64,
 }
 
 impl ReserveState {
-    pub const LEN: usize = 8 + 1 + 8 * 5 + 32 + 8;
+    pub const LEN: usize = 8 + 1 + 8 * 5 + 32 + 8 + 8 * 2 + 8;
 
     /// Piece to split off now. Besides the 1 SOL minimum on both sides it is capped so that
     /// the *delegated* stake keeps at least the minimum delegation (the Stake program checks
@@ -45,6 +52,12 @@ impl ReserveState {
         let by_shares = total_shares.checked_sub(MIN_REFILL_CHUNK)?;
         let piece = self.plan_refill()?.min(by_delegation).min(by_shares);
         (piece >= MIN_REFILL_CHUNK).then_some(piece)
+    }
+
+    /// Stake that backs the waiting tickets: the orphan principal plus a refill piece in transit.
+    /// New tickets may only be queued up to this amount.
+    pub fn queue_cover(&self) -> u64 {
+        self.orphan_principal.saturating_add(self.refill_in_transit)
     }
 
     /// Size of the next refill piece, if a refill is due: both the debt and the
@@ -66,6 +79,18 @@ mod tests {
 
     fn st(orphan: u64, debt: u64) -> ReserveState {
         ReserveState { orphan_principal: orphan, reserve_debt: debt, ..Default::default() }
+    }
+
+    #[test]
+    fn piece_in_transit_keeps_backing_the_queue() {
+        let mut r = st(5_000_000_000, 3_000_000_000);
+        // step 1 moves 3 SOL out of the orphan principal; the cover for tickets stays the same
+        r.orphan_principal -= 3_000_000_000;
+        r.refill_in_transit = 3_000_000_000;
+        assert_eq!(r.queue_cover(), 5_000_000_000);
+        // step 3: the piece reached the reserve
+        r.refill_in_transit = 0;
+        assert_eq!(r.queue_cover(), 2_000_000_000);
     }
 
     #[test]

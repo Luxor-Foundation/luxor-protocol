@@ -104,3 +104,12 @@ pub const EXEC_WINDOW_SECS: i64 = 600;
 pub const PROPOSAL_COOLDOWN_SECS: i64 = 120;
 #[cfg(feature = "devnet")]
 pub const BLACKLIST_BOND: u64 = 100_000_000; // 0.1 SOL
+
+// --- Exit through the treasury ---
+/// Share of an exit's surplus (paid − fair) that buys LXR back for the treasury; the rest stays staked
+/// as orphan principal and keeps earning for the users.
+pub const EXIT_SURPLUS_BUYBACK_BPS: u64 = 5_000; // 50 %
+/// Smallest premium of a protocol purchase over the pool price, also with a full treasury.
+pub const MIN_PREMIUM_BPS: u128 = 100; // 1 %
+/// PDA seed of the LXR waiting line in front of the treasury (token account, authority = AUTH PDA).
+pub const TREASURY_QUEUE_VAULT_SEED: &str = "treasury_queue_vault";

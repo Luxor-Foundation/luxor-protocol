@@ -87,7 +87,7 @@ pub struct RefillReserve<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn refill_reserve(ctx: Context<RefillReserve>) -> Result<()> {
+pub fn refill_reserve<'info>(ctx: Context<'info, RefillReserve<'info>>) -> Result<()> {
     let space = size_of::<StakeStateV2>();
     let min_rent = Rent::get()?.minimum_balance(space);
     require!(min_rent > 0, ErrorCode::InsufficientRent);
@@ -185,6 +185,8 @@ pub fn refill_reserve(ctx: Context<RefillReserve>) -> Result<()> {
         // the reward index (it belonged to nobody).
         let rs = &mut ctx.accounts.reserve_state;
         rs.orphan_principal = rs.orphan_principal.checked_sub(chunk).ok_or(ErrorCode::MathOverflow)?;
+        // it keeps backing the waiting tickets until step 3 releases them
+        rs.refill_in_transit = chunk;
         // the part that voters hold shares for stays in the divisor
         let exempt_used = chunk.min(rs.divisor_exempt);
         rs.divisor_exempt -= exempt_used;
@@ -246,8 +248,14 @@ pub fn refill_reserve(ctx: Context<RefillReserve>) -> Result<()> {
     let released = q.release(chunk);
     let rs = &mut ctx.accounts.reserve_state;
     rs.reserve_debt = rs.reserve_debt.saturating_sub(chunk);
+    rs.refill_in_transit = 0;
     rs.total_refilled = rs.total_refilled.checked_add(chunk).ok_or(ErrorCode::MathOverflow)?;
     rs.refill_count = rs.refill_count.checked_add(1).ok_or(ErrorCode::MathOverflow)?;
     emit!(ReserveRefilled { amount: chunk, debt_after: rs.reserve_debt, orphan_after: rs.orphan_principal, released_to_queue: released });
+    // the reserve just got money: automatic exit buyback (optional remaining accounts)
+    let lxr_vault = ctx.accounts.global_config.lxr_treasury_vault;
+    let sol_vault = ctx.accounts.sol_treasury_vault.to_account_info();
+    crate::instructions::exit_to_treasury::auto_exit_buyback(ctx.remaining_accounts, &ctx.accounts.authority.to_account_info(), ctx.bumps.authority,
+        &ctx.accounts.token_program.to_account_info(), &sol_vault, &lxr_vault, &mut ctx.accounts.reserve_state, &ctx.accounts.queue_state, ctx.program_id)?;
     Ok(())
 }

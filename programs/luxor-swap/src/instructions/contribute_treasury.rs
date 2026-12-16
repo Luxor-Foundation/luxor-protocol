@@ -62,6 +62,10 @@ pub struct ContributeTreasury<'info> {
     #[account(mut, address = global_config.lxr_treasury_vault)]
     pub luxor_vault: Box<InterfaceAccount<'info, TokenAccount>>,
 
+    /// CHECK: LXR waiting line in front of the treasury (may not exist yet); it goes first.
+    #[account(seeds = [TREASURY_QUEUE_VAULT_SEED.as_bytes()], bump)]
+    pub treasury_queue_vault: UncheckedAccount<'info>,
+
     #[account(address = crate::luxor_mint::id() @ ErrorCode::InvalidLuxorMint)]
     pub luxor_mint: Box<InterfaceAccount<'info, Mint>>,
 
@@ -91,8 +95,10 @@ pub fn contribute_treasury(ctx: Context<ContributeTreasury>, amount: u64) -> Res
         ErrorCode::NotEligible
     );
     require!(user.blacklisted_sol == 0, ErrorCode::UserBlacklisted);
-    let vault_after = ctx.accounts.luxor_vault.amount.checked_add(amount).ok_or(ErrorCode::MathOverflow)?;
-    require!(vault_after <= MAX_LXR_TREASURY, ErrorCode::TreasuryCapExceeded);
+    // the waiting line (returned exit LXR) goes first; a contribution only gets the room after it
+    let queued = crate::instructions::exit_to_treasury::queued_lxr(&ctx.accounts.treasury_queue_vault.to_account_info());
+    let room = crate::instructions::exit_to_treasury::room_after_queue(ctx.accounts.luxor_vault.amount, queued);
+    require!(amount <= room, ErrorCode::TreasuryCapExceeded);
 
     let pool = &mut ctx.accounts.treasury_pool;
     pool.ensure_init(ctx.bumps.treasury_pool);

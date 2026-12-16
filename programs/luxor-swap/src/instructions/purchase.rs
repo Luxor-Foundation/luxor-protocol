@@ -247,7 +247,7 @@ pub struct Purchase<'info> {
 /// - `PurchaseDisabled` if purchases are globally disabled.
 /// - `ZeroTradingTokens` or arithmetic errors if pricing fails.
 /// - `require_*` guards for invariants, slippage (`max_sol_amount`), and pool addresses.
-pub fn purchase(ctx: Context<Purchase>, lxr_to_purchase: u64, max_sol_amount: u64) -> Result<()> {
+pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase: u64, max_sol_amount: u64) -> Result<()> {
     require_gt!(lxr_to_purchase, 0);
 
     let stake_pda_ai = ctx.accounts.stake_pda.to_account_info();
@@ -307,8 +307,11 @@ pub fn purchase(ctx: Context<Purchase>, lxr_to_purchase: u64, max_sol_amount: u6
         // would mis-price the trade instead of failing it.
         amount_out_with_transfer_fee = u64::try_from(
             u128::from(amount_out_with_transfer_fee)
-            .checked_mul(global_config.initial_lxr_allocation_vault as u128).unwrap()
-            .checked_div(ctx.accounts.luxor_vault.amount as u128).unwrap()
+            .checked_mul(crate::instructions::exit_to_treasury::premium_numerator(
+                global_config.initial_lxr_allocation_vault,
+                ctx.accounts.luxor_vault.amount,
+            )).unwrap()
+            .checked_div(ctx.accounts.luxor_vault.amount as u128 * crate::constants::BPS_DENOMINATOR).unwrap()
         ).unwrap();
     }
     msg!("amount_out_with_transfer_fee (post-bonus/scaling): {}", amount_out_with_transfer_fee);
@@ -561,6 +564,31 @@ pub fn purchase(ctx: Context<Purchase>, lxr_to_purchase: u64, max_sol_amount: u6
         ctx.accounts.bonus_state.bump = ctx.bumps.bonus_state;
         ctx.accounts.bonus_position.init(ctx.accounts.owner.key(), ctx.bumps.bonus_position);
         ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)?;
+    }
+
+    // --- one automatic reserve refill step (optional remaining accounts, see `auto_refill`) ---
+    let rem = ctx.remaining_accounts;
+    if rem.len() >= crate::instructions::auto_refill::AUTO_REFILL_PURCHASE_ACCOUNTS {
+        let mut rs = Account::<ReserveState>::try_from(&rem[0])?;
+        let mut q = Account::<QueueState>::try_from(&rem[1])?;
+        let rs_key = Pubkey::create_program_address(&[RESERVE_STATE_SEED.as_bytes(), &[rs.bump]], ctx.program_id).map_err(|_| error!(ErrorCode::InvalidOwner))?;
+        let q_key = Pubkey::create_program_address(&[QUEUE_STATE_SEED.as_bytes(), &[q.bump]], ctx.program_id).map_err(|_| error!(ErrorCode::InvalidOwner))?;
+        require_keys_eq!(rem[0].key(), rs_key, ErrorCode::InvalidOwner);
+        require_keys_eq!(rem[1].key(), q_key, ErrorCode::InvalidOwner);
+        let a = &mut ctx.accounts;
+        let (auth, stake, sysp, clock, hist, cfg, er) = (a.authority.to_account_info(), a.stake_pda.to_account_info(), a.system_program.to_account_info(),
+            a.clock.to_account_info(), a.stake_history.to_account_info(), a.stake_config.to_account_info(), a.epoch_rewards.to_account_info());
+        let ra = crate::instructions::auto_refill::AutoRefillAccounts {
+            authority: &auth, auth_bump: ctx.bumps.authority, stake_pda: &stake, split: &rem[4], fund: &rem[5], rent_receiver: &rem[6],
+            sol_vault: &rem[2], token_program: &rem[3], stake_program: &rem[7], system_program: &sysp, clock: &clock, stake_history: &hist,
+            stake_config: &cfg, epoch_rewards: &er,
+        };
+        crate::instructions::auto_refill::check_auto_refill_accounts(&ra, &a.global_config, ctx.program_id)?;
+        let done = crate::instructions::auto_refill::auto_refill_step(&ra, &mut rs, &mut q, &mut a.stake_info, ctx.program_id)?;
+        if done != crate::instructions::auto_refill::AutoRefill::Nothing {
+            rs.exit(ctx.program_id)?;
+            q.exit(ctx.program_id)?;
+        }
     }
     Ok(())
 }

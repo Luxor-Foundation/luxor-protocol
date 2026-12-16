@@ -8,8 +8,8 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program | `e66c25691e2efb40b31ef695d358d046bd51b05f6af965e893ccea84aa3f17bd` |
-| Size | 1,474,040 bytes |
+| SHA-256 of the program | `d8deefe208598f62d6e5e33b565ab4959eb2798b9613552892e6cd65234ad21a` |
+| Size | 1,639,976 bytes |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
 
@@ -33,10 +33,20 @@ There is no admin who can move user funds: every maintenance step can be trigger
   time-weighted price check and a share of the pool depth, and the LXR is distributed to reward shares.
 - **Collect rewards** (`redeem`): your share of every buyback. The claim only counts for the LXR
   you still hold from what you bought (your basis).
-- **Sell with refund** (`sell_with_refund`, `claim_refund_ticket`, `refill_reserve`, `top_up_reserve`,
-  `sync_reserve`): sell LXR into the pool; if you receive less than the pool value at your purchase,
-  a reserve pays the difference. What the reserve cannot pay right away is queued as a ticket and paid
-  in order. Each sale must reach at least 97 % of the time-weighted and of the current pool price.
+- **Exit through the treasury** (`exit_to_treasury`, `exit_buyback`, `drain_treasury_queue`): you give your
+  LXR back to the treasury and receive the fair basis of your purchase in SOL. The reserve pays what it can
+  right away, the rest is queued as a refund ticket and paid in order. Half of the purchase premium is booked
+  for an LXR buyback into the treasury, which anyone can trigger in small steps. This is the sale the test
+  website uses; it does not sell into the pool.
+- **Sell with refund** (`sell_with_refund`): the older variant that sells LXR into the pool and pays the
+  shortfall from the reserve. Each sale must reach at least 97 % of the time-weighted and of the current
+  pool price. It stays in the program but is no longer used by the website.
+- **Reserve and refund queue** (`claim_refund_ticket`, `refill_reserve`, `top_up_reserve`, `sync_reserve`,
+  `grow_reserve_state`): stake that no longer has an owner refills the reserve in three steps (split,
+  deactivate, withdraw). Swaps and exits run the due step automatically when the caller adds the refill
+  accounts; the rent for the split comes from a refill fund, and the step never makes a swap or exit fail.
+  A piece in transit still counts as cover for waiting tickets. `grow_reserve_state` is a one-time
+  migration that grows an older reserve account to the current layout.
 - **Treasury contributions** (`contribute_treasury`, `claim_provider_rewards`): holders can add LXR to
   the treasury and earn SOL from a fee stake.
 - **Reward Claim Takeover** (`propose_blacklist`, `vote_blacklist`, `finalize_blacklist`,
@@ -90,7 +100,7 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `e66c25691e2efb40b31ef695d358d046bd51b05f6af965e893ccea84aa3f17bd`.
+Both hashes must be `d8deefe208598f62d6e5e33b565ab4959eb2798b9613552892e6cd65234ad21a`.
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -100,7 +110,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 57 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking).
+runs the 63 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 

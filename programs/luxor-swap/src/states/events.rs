@@ -269,3 +269,35 @@ pub struct PartnerBeneficiaryProposed { pub partner: Pubkey, pub new_beneficiary
 pub struct PartnerBeneficiaryChanged { pub partner: Pubkey, pub old: Pubkey, pub new: Pubkey }
 #[event]
 pub struct PartnerExited { pub partner: Pubkey, pub beneficiary: Pubkey, pub sol: u64, pub sol_paid_now: u64, pub sol_queued: u64, pub lxr_returned: u64 }
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ExitedToTreasury {
+    pub user: Pubkey,
+    /// LXR handed back to the treasury (or its waiting line).
+    pub lxr_returned: u64,
+    /// SOL originally paid for this share.
+    pub sol_basis: u64,
+    /// SOL owed to the user (the pool-priced fair basis).
+    pub sol_fair: u64,
+    /// Paid at once / waiting in the refund queue.
+    pub sol_paid: u64,
+    pub sol_queued: u64,
+    /// Part of the surplus booked for the LXR buyback into the treasury.
+    pub sol_buyback: u64,
+}
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct ExitBuybackDone {
+    pub sol_in: u64,
+    pub lxr_out: u64,
+    pub pending_after: u64,
+}
+
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct TreasuryQueueDrained {
+    pub lxr_moved: u64,
+    pub lxr_waiting: u64,
+}

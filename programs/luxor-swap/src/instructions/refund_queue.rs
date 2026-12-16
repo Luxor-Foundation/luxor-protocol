@@ -57,7 +57,7 @@ pub struct ClaimRefundTicket<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn claim_refund_ticket(ctx: Context<ClaimRefundTicket>) -> Result<()> {
+pub fn claim_refund_ticket<'info>(ctx: Context<'info, ClaimRefundTicket<'info>>) -> Result<()> {
     let q = &mut ctx.accounts.queue_state;
     let t = &mut ctx.accounts.ticket;
     let amount = t.claimable(q.released);
@@ -79,6 +79,22 @@ pub fn claim_refund_ticket(ctx: Context<ClaimRefundTicket>) -> Result<()> {
     t.paid = t.paid.checked_add(amount).ok_or(ErrorCode::MathOverflow)?;
     let remaining = t.amount - t.paid;
     emit!(RefundTicketPaid { owner: t.owner, id: t.id, amount, remaining });
+    // --- automatic exit buyback with free reserve money (optional: remaining = [reserve_state, ...11]) ---
+    let rem = ctx.remaining_accounts;
+    if rem.len() > crate::instructions::exit_to_treasury::AUTO_BUYBACK_ACCOUNTS {
+        let rs_ai = &rem[0];
+        let (rs_pda, _) = Pubkey::find_program_address(&[RESERVE_STATE_SEED.as_bytes()], ctx.program_id);
+        require_keys_eq!(rs_ai.key(), rs_pda, ErrorCode::InvalidPoolAccount);
+        require!(rs_ai.is_writable, ErrorCode::InvalidPoolAccount);
+        let mut rs = ReserveState::try_deserialize(&mut &rs_ai.data.borrow()[..])?;
+        ctx.accounts.sol_treasury_vault.reload()?;
+        let lxr_vault = ctx.accounts.global_config.lxr_treasury_vault;
+        let spent = crate::instructions::exit_to_treasury::auto_exit_buyback(&rem[1..], &ctx.accounts.authority.to_account_info(), ctx.bumps.authority,
+            &ctx.accounts.token_program.to_account_info(), &ctx.accounts.sol_treasury_vault.to_account_info(), &lxr_vault, &mut rs, &ctx.accounts.queue_state, ctx.program_id)?;
+        if spent > 0 {
+            rs.try_serialize(&mut &mut rs_ai.try_borrow_mut_data()?[..])?;
+        }
+    }
     if remaining == 0 {
         ctx.accounts.ticket.close(ctx.accounts.owner.to_account_info())?;
     }

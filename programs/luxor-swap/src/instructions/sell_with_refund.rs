@@ -538,7 +538,7 @@ pub fn sell_with_refund(ctx: Context<SellWithRefund>, lxr_amount: u64, ticket_no
         let q = &mut ctx.accounts.queue_state;
         // Cap: what still waits for money (not yet released) can never exceed the orphan principal that
         // will refill it. Money that was already released sits in the vault and needs no cover.
-        require!(q.unreleased().checked_add(queued).ok_or(ErrorCode::MathOverflow)? <= rs.orphan_principal, ErrorCode::RefundQueueFull);
+        require!(q.unreleased().checked_add(queued).ok_or(ErrorCode::MathOverflow)? <= rs.queue_cover(), ErrorCode::RefundQueueFull);
         let id = q.ticket_count;
         let owner_key = ctx.accounts.owner.key();
         let nonce_bytes = ticket_nonce.to_le_bytes();
