@@ -16,8 +16,8 @@ use anchor_spl::token_interface::{Mint, TokenAccount};
 /// Cartel protection (see `constants.rs`): only wallets that swapped enough SOL and still have an
 /// active stake may propose and vote, the target must have sold at least 10 % of its LXR, a bond is
 /// paid by the proposer, voting lasts days, weights are capped at 25 % of the total stake, a
-/// quorum, a two-thirds majority, at least five distinct yes-wallets, a veto by a minority of
-/// wallets, a timelock, a re-check of the target's holdings at execution (buying LXR back cures
+/// approval unless objected (no-votes of 10 % of the stake or a third of the votes cast stop it; no
+/// turnout quorum), at least five distinct yes-wallets, a veto by a minority of wallets, a timelock, a re-check of the target's holdings at execution (buying LXR back cures
 /// it), a cooldown after every proposal and a per-epoch cap on handed-over shares. Voters cannot
 /// leave through `sell_with_refund` while their vote is open.
 
@@ -271,8 +271,11 @@ pub fn finalize_blacklist(ctx: Context<FinalizeBlacklist>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let case = &mut ctx.accounts.case;
     require!(case.status == STATUS_OPEN && now >= case.end_ts, ErrorCode::VotingOpen);
-    let quorum = quorum_met(case.yes_weight, case.no_weight, case.snapshot_total, case.snapshot_target_shares);
-    let passes = quorum && proposal_passes(case.yes_weight, case.no_weight, case.yes_count, case.no_count);
+    // approved unless objected: no turnout quorum
+    let backed = supported(case.yes_weight, case.yes_count);
+    let passes = proposal_passes(
+        case.yes_weight, case.no_weight, case.yes_count, case.no_count, case.snapshot_total, case.snapshot_target_shares,
+    );
     let bond = case.bond;
     case.bond = 0;
     if passes {
@@ -281,16 +284,16 @@ pub fn finalize_blacklist(ctx: Context<FinalizeBlacklist>) -> Result<()> {
     } else {
         case.status = STATUS_FAILED;
         case.cooldown_until = now.checked_add(PROPOSAL_COOLDOWN_SECS).ok_or(ErrorCode::MathOverflow)?;
-        // no quorum: the bond is forfeited to whoever settles the case (no spam for free);
-        // quorum reached but rejected: the proposer gets it back
+        // not supported by enough wallets: the bond is forfeited to whoever settles the case (no spam for
+        // free); supported but objected to: the proposer gets it back
         // (the proposer cannot take it back by settling its own case: then it stays in the case account)
-        if quorum {
+        if backed {
             pay_out_bond(&case.to_account_info(), &ctx.accounts.proposer.to_account_info(), bond)?;
         } else if ctx.accounts.caller.key() != case.proposer {
             pay_out_bond(&case.to_account_info(), &ctx.accounts.caller.to_account_info(), bond)?;
         }
     }
-    emit!(BlacklistFinalized { target: case.target, case_id: case.case_id, passed: passes, quorum });
+    emit!(BlacklistFinalized { target: case.target, case_id: case.case_id, passed: passes, supported: backed });
     Ok(())
 }
 

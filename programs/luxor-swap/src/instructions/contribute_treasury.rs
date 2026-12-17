@@ -13,7 +13,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount};
 ///
 /// - Only users who swapped at least `MIN_SWAPPED_TO_CONTRIBUTE` SOL for LXR and whose stake is
 ///   still active (`total_staked_sol` ≥ threshold, reward shares > 0, LXR basis > 0).
-/// - At least `MIN_CONTRIBUTION_LXR`; the vault never exceeds `MAX_LXR_TREASURY` (5 M LXR).
+/// - Worth at least `MIN_CONTRIBUTION_SOL` at the pool price; the vault never exceeds `MAX_LXR_TREASURY` (5 M LXR).
 ///   What does not fit (or arrives while others are already waiting) joins the contribution queue and
 ///   enters the treasury first come, first served as room frees up; LXR returned by sellers go first.
 ///   A queued contribution earns from the moment it enters the treasury (see `activate_contribution`).
@@ -109,6 +109,21 @@ pub struct ContributeTreasury<'info> {
 
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
+
+    /// LXR–SOL pool: its vault balances price the minimum contribution.
+    /// CHECK: address pinned; deserialized and checked against the vaults below.
+    #[account(address = crate::luxor_pool_state::id())]
+    pub pool_state: UncheckedAccount<'info>,
+    pub token_0_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_1_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+}
+
+/// SOL value of `lxr` at the pool price (vault balances), rounded down.
+pub fn sol_value_of_lxr(lxr: u64, pool_sol: u64, pool_lxr: u64) -> u64 {
+    if pool_lxr == 0 {
+        return 0;
+    }
+    (lxr as u128 * pool_sol as u128 / pool_lxr as u128).min(u64::MAX as u128) as u64
 }
 
 /// Pure eligibility rule shared by the tests: swapped SOL that is still staked.
@@ -117,7 +132,15 @@ pub fn is_active_swapper(total_staked_sol: u64, base_lxr_holdings: u64, effectiv
 }
 
 pub fn contribute_treasury(ctx: Context<ContributeTreasury>, amount: u64) -> Result<()> {
-    require!(amount >= MIN_CONTRIBUTION_LXR, ErrorCode::ContributionTooSmall);
+    {
+        let pool = PoolState::try_deserialize(&mut &ctx.accounts.pool_state.data.borrow()[..])?;
+        require_keys_eq!(pool.token_0_mint, native_mint::ID, ErrorCode::InvalidPoolAccount);
+        require_keys_eq!(pool.token_1_mint, crate::luxor_mint::id(), ErrorCode::InvalidPoolAccount);
+        require_keys_eq!(pool.token_0_vault, ctx.accounts.token_0_vault.key(), ErrorCode::InvalidPoolAccount);
+        require_keys_eq!(pool.token_1_vault, ctx.accounts.token_1_vault.key(), ErrorCode::InvalidPoolAccount);
+        let value = sol_value_of_lxr(amount, ctx.accounts.token_0_vault.amount, ctx.accounts.token_1_vault.amount);
+        require!(amount > 0 && value >= MIN_CONTRIBUTION_SOL, ErrorCode::ContributionTooSmall);
+    }
     let user = &ctx.accounts.user_stake_info;
     let shares = ctx.accounts.share_adjust.effective_shares(user.total_staked_sol);
     require!(
@@ -469,6 +492,17 @@ mod tests {
         assert!(!is_active_swapper(5 * SOL, 0, 5 * SOL, 3 * SOL)); // no LXR basis left (sold everything)
         assert!(!is_active_swapper(5 * SOL, 1, 0, 3 * SOL)); // all shares handed away (blacklisted)
         assert!(!is_active_swapper(0, 0, 0, 3 * SOL)); // exited
+    }
+
+    #[test]
+    fn minimum_contribution_is_a_sol_value_at_the_pool_price() {
+        // pool 30 SOL / 1,000,000 LXR: 0.01 SOL buys about 333.3 LXR
+        let (s, l) = (30 * SOL, 1_000_000 * SOL);
+        assert!(sol_value_of_lxr(334 * SOL, s, l) >= MIN_CONTRIBUTION_SOL);
+        assert!(sol_value_of_lxr(333 * SOL, s, l) < MIN_CONTRIBUTION_SOL);
+        // price ten times higher: ten times fewer LXR suffice
+        assert!(sol_value_of_lxr(34 * SOL, 10 * s, l) >= MIN_CONTRIBUTION_SOL);
+        assert_eq!(sol_value_of_lxr(1, s, 0), 0); // empty pool: nothing qualifies
     }
 }
 

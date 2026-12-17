@@ -238,7 +238,7 @@ pub struct BlacklistVoted { pub target: Pubkey, pub voter: Pubkey, pub case_id: 
 
 #[event]
 #[cfg_attr(feature = "client", derive(Debug))]
-pub struct BlacklistFinalized { pub target: Pubkey, pub case_id: u64, pub passed: bool, pub quorum: bool }
+pub struct BlacklistFinalized { pub target: Pubkey, pub case_id: u64, pub passed: bool, pub supported: bool }
 
 #[event]
 #[cfg_attr(feature = "client", derive(Debug))]
@@ -254,7 +254,7 @@ pub struct PartnerRegistered { pub partner: Pubkey, pub beneficiary: Pubkey, pub
 #[event]
 pub struct PartnerVoted { pub partner: Pubkey, pub voter: Pubkey, pub support: bool, pub weight: u64 }
 #[event]
-pub struct PartnerFinalized { pub partner: Pubkey, pub approved: bool, pub quorum: bool }
+pub struct PartnerFinalized { pub partner: Pubkey, pub approved: bool, pub supported: bool }
 #[event]
 pub struct PartnerDeposited { pub partner: Pubkey, pub sol: u64, pub lxr: u64, pub deposited_total: u64 }
 #[event]

@@ -209,19 +209,19 @@ pub fn partner_finalize(ctx: Context<PartnerFinalize>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let p = &mut ctx.accounts.position;
     require!(p.status == PARTNER_STATUS_VOTING && now >= p.vote_end, ErrorCode::VotingOpen);
-    let (passes, quorum) = partner_vote_passes(p.yes_weight, p.no_weight, p.yes_count, p.no_count, p.snapshot_total);
+    let (passes, backed) = partner_vote_passes(p.yes_weight, p.no_weight, p.yes_count, p.no_count, p.snapshot_total);
     let bond = p.bond;
     p.bond = 0;
     p.status = if passes { PARTNER_STATUS_APPROVED } else { PARTNER_STATUS_REJECTED };
     let pa = p.to_account_info();
-    // the bond comes back when enough stakers looked at the request; without a quorum it goes to whoever
-    // settles it (no spam for free), unless that is the partner itself (then it stays in the account)
-    if passes || quorum {
+    // the bond comes back when enough wallets backed the request (even if it was objected to); otherwise it goes
+    // to whoever settles it (no spam for free), unless that is the partner itself (then it stays in the account)
+    if passes || backed {
         move_lamports(&pa, &ctx.accounts.partner.to_account_info(), bond)?;
     } else if ctx.accounts.caller.key() != ctx.accounts.partner.key() {
         move_lamports(&pa, &ctx.accounts.caller.to_account_info(), bond)?;
     }
-    emit!(PartnerFinalized { partner: ctx.accounts.partner.key(), approved: passes, quorum });
+    emit!(PartnerFinalized { partner: ctx.accounts.partner.key(), approved: passes, supported: backed });
     Ok(())
 }
 

@@ -8,8 +8,8 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program | `40462412648d558600966e8efe8f02e8adf1d2573194ad7e730bf97daf5a506b` |
-| Size | 1,740,056 bytes |
+| SHA-256 of the program | `b0090ff3dc52c020e7c92c9e77159013ce87cc2d1d58dc939454cbdfa1d4ff80` |
+| Size | 1,741,632 bytes |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
 
@@ -51,10 +51,13 @@ There is no admin who can move user funds: every maintenance step can be trigger
 - **Treasury contributions** (`contribute_treasury`, `claim_provider_rewards`, `drain_contribution_queue`,
   `activate_contribution`): holders can add LXR to the treasury and earn SOL from a fee stake. When the
   treasury is full, the LXR wait in a line behind the exit queue and move in as room appears (first come,
-  first served). LXR in the line cannot be taken back and earn from the moment they arrive.
+  first served). LXR in the line cannot be taken back and earn from the moment they arrive. A contribution
+  must be worth at least 0.01 SOL at the current pool price.
 - **Reward Claim Takeover** (`propose_blacklist`, `vote_blacklist`, `finalize_blacklist`,
   `execute_blacklist`, `claim_blacklist_shares`): a community vote can hand the reward claim of LXR a
-  holder already sold (10 % or more of the basis) to the voters. It never touches SOL.
+  holder already sold (10 % or more of the basis) to the voters. It never touches SOL. Votes pass unless
+  objected (no turnout quorum): at least 5 wallets must say yes, and the proposal stops when no-votes reach
+  10 % of the stake, a third of the votes cast or 15 % of the voting wallets. Partner votes use the same rule.
 - **Partner docking** (`partner_register`, `partner_vote`, `partner_finalize`, `partner_deposit`,
   `partner_route_rewards`, `partner_claim_sol`, `partner_set_paused`, `partner_propose_beneficiary`,
   `partner_accept_beneficiary`, `partner_exit`): another project can send part of its fees to the protocol.
@@ -103,7 +106,7 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `40462412648d558600966e8efe8f02e8adf1d2573194ad7e730bf97daf5a506b`.
+Both hashes must be `b0090ff3dc52c020e7c92c9e77159013ce87cc2d1d58dc939454cbdfa1d4ff80`.
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -113,7 +116,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 68 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule).
+runs the 71 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 

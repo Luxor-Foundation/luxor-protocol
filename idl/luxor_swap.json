@@ -495,6 +495,18 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "pool_state",
+          "docs": [
+            "LXR\u2013SOL pool: its vault balances price the minimum contribution."
+          ]
+        },
+        {
+          "name": "token_0_vault"
+        },
+        {
+          "name": "token_1_vault"
         }
       ],
       "args": [
@@ -3422,14 +3434,14 @@
           {
             "name": "snapshot_total",
             "docs": [
-              "Total reward shares when the proposal started (basis of quorum and weight cap)."
+              "Total reward shares when the proposal started (basis of the objection threshold and weight cap)."
             ],
             "type": "u64"
           },
           {
             "name": "snapshot_target_shares",
             "docs": [
-              "The target's reward shares when the proposal started (left out of the quorum)."
+              "The target's reward shares when the proposal started (left out of the objection threshold)."
             ],
             "type": "u64"
           },
@@ -4381,7 +4393,7 @@
             "type": "bool"
           },
           {
-            "name": "quorum",
+            "name": "supported",
             "type": "bool"
           }
         ],
@@ -5062,7 +5074,7 @@
             "type": "bool"
           },
           {
-            "name": "quorum",
+            "name": "supported",
             "type": "bool"
           }
         ],
@@ -6159,7 +6171,7 @@
     {
       "code": 6054,
       "name": "ContributionTooSmall",
-      "msg": "Contribution is below the minimum"
+      "msg": "Contribution is below the minimum (0.01 SOL worth at the pool price)"
     },
     {
       "code": 6055,

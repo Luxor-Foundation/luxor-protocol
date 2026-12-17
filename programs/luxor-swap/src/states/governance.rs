@@ -25,9 +25,9 @@ pub struct BlacklistCase {
     pub end_ts: i64,
     pub exec_after_ts: i64,
     pub cooldown_until: i64,
-    /// Total reward shares when the proposal started (basis of quorum and weight cap).
+    /// Total reward shares when the proposal started (basis of the objection threshold and weight cap).
     pub snapshot_total: u64,
-    /// The target's reward shares when the proposal started (left out of the quorum).
+    /// The target's reward shares when the proposal started (left out of the objection threshold).
     pub snapshot_target_shares: u64,
     /// Share of its LXR basis the target had sold at the start (ppm).
     pub sold_ppm_start: u32,
@@ -92,17 +92,25 @@ pub fn sold_fraction_ppm(base_lxr_holdings: u64, wallet_lxr: u64) -> u32 {
     (sold as u128 * PPM / base_lxr_holdings as u128) as u32
 }
 
-/// Votes cast must reach the quorum of the snapshot stake without the target's shares.
-pub fn quorum_met(yes: u128, no: u128, snapshot_total: u64, snapshot_target_shares: u64) -> bool {
+/// Approval unless objected: there is no turnout quorum (stake that never votes no longer blocks).
+/// A proposal is stopped when the no-votes reach `OBJECTION_PPM` of the snapshot stake without the
+/// target's shares, or a third of the weight cast, or `VETO_BY_COUNT_PPM` of the voting wallets.
+pub fn objected(yes_w: u128, no_w: u128, yes_n: u32, no_n: u32, snapshot_total: u64, snapshot_target_shares: u64) -> bool {
     let eligible = snapshot_total.saturating_sub(snapshot_target_shares) as u128;
-    eligible > 0 && (yes + no) * PPM >= eligible * QUORUM_PPM
+    let by_stake = no_w > 0 && no_w * PPM >= eligible * OBJECTION_PPM;
+    let wallets = (yes_n + no_n) as u128;
+    let by_count = wallets > 0 && (no_n as u128) * PPM >= VETO_BY_COUNT_PPM * wallets;
+    by_stake || by_count || yes_w < no_w * 2
 }
 
-/// Supermajority, enough distinct yes-voters, and no veto by a minority of wallets.
-pub fn proposal_passes(yes_w: u128, no_w: u128, yes_n: u32, no_n: u32) -> bool {
-    let wallets = (yes_n + no_n) as u128;
-    let vetoed = wallets > 0 && (no_n as u128) * PPM >= VETO_BY_COUNT_PPM * wallets;
-    yes_n >= MIN_YES_VOTERS && yes_w >= no_w * 2 && yes_w > 0 && !vetoed
+/// Enough distinct wallets backed the proposal (its bond comes back even if it is objected to).
+pub fn supported(yes_w: u128, yes_n: u32) -> bool {
+    yes_n >= MIN_YES_VOTERS && yes_w > 0
+}
+
+/// Passes when it is supported and nobody objected strongly enough.
+pub fn proposal_passes(yes_w: u128, no_w: u128, yes_n: u32, no_n: u32, snapshot_total: u64, snapshot_target_shares: u64) -> bool {
+    supported(yes_w, yes_n) && !objected(yes_w, no_w, yes_n, no_n, snapshot_total, snapshot_target_shares)
 }
 
 /// Shares handed over: the sold fraction of the target's effective shares.
@@ -146,22 +154,36 @@ mod tests {
     }
 
     #[test]
-    fn quorum_uses_the_stake_without_the_target() {
-        // 100 total, target 20 -> 80 eligible, 40 % = 32
-        assert!(!quorum_met(31 * SOL as u128, 0, 100 * SOL, 20 * SOL));
-        assert!(quorum_met(32 * SOL as u128, 0, 100 * SOL, 20 * SOL));
-        assert!(quorum_met(20 * SOL as u128, 12 * SOL as u128, 100 * SOL, 20 * SOL)); // no-votes count too
-        assert!(!quorum_met(1, 0, 0, 0));
+    fn no_turnout_quorum_a_small_supported_vote_passes() {
+        // 100 total, target 20 -> 80 eligible; 5 yes wallets with only 2 SOL weight pass without objection
+        assert!(proposal_passes(2 * SOL as u128, 0, 5, 0, 100 * SOL, 20 * SOL));
+        assert!(!proposal_passes(2 * SOL as u128, 0, 4, 0, 100 * SOL, 20 * SOL)); // too few supporters
+        assert!(!proposal_passes(0, 0, 0, 0, 100 * SOL, 0));
     }
 
     #[test]
-    fn passing_needs_supermajority_voters_and_no_veto() {
-        assert!(proposal_passes(200, 100, 6, 1)); // 2:1, 6 yes, 1 of 7 wallets (14 %) nay
-        assert!(!proposal_passes(199, 100, 6, 1)); // just under two thirds
-        assert!(!proposal_passes(200, 0, 4, 0)); // too few distinct wallets
-        assert!(!proposal_passes(200, 10, 6, 2)); // 2 of 8 wallets (25 %) nay: veto by count
-        assert!(proposal_passes(200, 10, 6, 1)); // 1 of 7 = 14.3 %: below the veto
-        assert!(!proposal_passes(0, 0, 0, 0));
+    fn objection_by_stake_uses_the_stake_without_the_target() {
+        // 80 eligible, 10 % = 8 SOL of no-votes stop it even against a large yes side
+        let (t, g) = (100 * SOL, 20 * SOL);
+        assert!(!objected(60 * SOL as u128, 7 * SOL as u128, 6, 1, t, g));
+        assert!(objected(60 * SOL as u128, 8 * SOL as u128, 6, 1, t, g));
+        assert!(!proposal_passes(60 * SOL as u128, 8 * SOL as u128, 6, 1, t, g));
+    }
+
+    #[test]
+    fn objection_by_share_of_votes_and_by_wallet_count() {
+        let t = 1_000 * SOL; // large total: the stake threshold is not reached in these cases
+        assert!(proposal_passes(200, 100, 6, 1, t, 0)); // 2:1, 1 of 7 wallets (14 %) nay
+        assert!(!proposal_passes(199, 100, 6, 1, t, 0)); // no-votes above a third of the weight
+        assert!(!proposal_passes(200, 10, 6, 2, t, 0)); // 2 of 8 wallets (25 %) nay: veto by count
+        assert!(proposal_passes(200, 10, 6, 1, t, 0)); // 1 of 7 = 14.3 %: below the veto
+    }
+
+    #[test]
+    fn support_decides_about_the_bond() {
+        assert!(supported(1, 5));
+        assert!(!supported(1, 4));
+        assert!(!supported(0, 5));
     }
 
     #[test]

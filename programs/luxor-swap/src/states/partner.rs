@@ -12,7 +12,7 @@ use anchor_lang::prelude::*;
 ///   treasury contribution of the position: the beneficiary earns SOL from them (`partner_claim_sol`).
 /// - On exit (`partner_exit`) the LXR go back to the treasury vault and the beneficiary gets 100 % of the
 ///   SOL deposited for them: at once as far as the refund reserve allows, the rest as a refund ticket.
-/// - Any project may dock, but only after the current stakers approved it by vote (same quorum, weight
+/// - Any project may dock, but only after the current stakers approved it by vote (same objection, weight
 ///   cap, supermajority and veto rules as the blacklist vote).
 /// - The beneficiary can be changed: the current one proposes, the new one accepts after 7 days.
 pub const PARTNER_SEED: &str = "partner";
@@ -153,11 +153,10 @@ pub fn beneficiary_change_ready(pending: Pubkey, pending_since: i64, now: i64, d
     pending != Pubkey::default() && now >= pending_since.saturating_add(delay)
 }
 
-/// Same outcome rules as the blacklist vote: quorum of the snapshot stake, two-thirds of the weight,
-/// at least `MIN_YES_VOTERS` wallets, no veto by a minority of wallets.
+/// Same outcome rules as the blacklist vote: approved unless objected (no turnout quorum), at least
+/// `MIN_YES_VOTERS` supporting wallets. Returns (approved, supported).
 pub fn partner_vote_passes(yes_w: u128, no_w: u128, yes_n: u32, no_n: u32, snapshot_total: u64) -> (bool, bool) {
-    let quorum = quorum_met(yes_w, no_w, snapshot_total, 0);
-    (quorum && proposal_passes(yes_w, no_w, yes_n, no_n), quorum)
+    (proposal_passes(yes_w, no_w, yes_n, no_n, snapshot_total, 0), supported(yes_w, yes_n))
 }
 
 pub fn name_bytes(name: &str) -> Option<[u8; PARTNER_NAME_LEN]> {
@@ -170,7 +169,7 @@ pub fn name_bytes(name: &str) -> Option<[u8; PARTNER_NAME_LEN]> {
     Some(out)
 }
 
-use super::governance::{proposal_passes, quorum_met};
+use super::governance::{proposal_passes, supported};
 
 #[cfg(test)]
 mod tests {
@@ -227,12 +226,14 @@ mod tests {
     #[test]
     fn vote_uses_the_blacklist_rules() {
         let total = 100 * SOL;
-        // 6 yes wallets with 40 SOL, 1 no wallet with 1 SOL: quorum 41 % and 2:1
+        // 6 yes wallets with 40 SOL, 1 no wallet with 1 SOL: no objection
         assert_eq!(partner_vote_passes(40 * SOL as u128, SOL as u128, 6, 1, total), (true, true));
-        // no quorum
-        assert_eq!(partner_vote_passes(30 * SOL as u128, 0, 6, 0, total), (false, false));
-        // too few wallets
-        assert_eq!(partner_vote_passes(50 * SOL as u128, 0, 4, 0, total), (false, true));
+        // low turnout is fine now: 6 yes wallets with 3 SOL
+        assert_eq!(partner_vote_passes(3 * SOL as u128, 0, 6, 0, total), (true, true));
+        // objected: 10 SOL (10 %) of no-votes
+        assert_eq!(partner_vote_passes(40 * SOL as u128, 10 * SOL as u128, 6, 1, total), (false, true));
+        // too few wallets: not supported (bond forfeited)
+        assert_eq!(partner_vote_passes(50 * SOL as u128, 0, 4, 0, total), (false, false));
     }
 
     #[test]

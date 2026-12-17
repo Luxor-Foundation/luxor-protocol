@@ -42,8 +42,10 @@ pub const MIN_SWAPPED_FOR_BONUS: u64 = 10_000_000_000; // 10 SOL
 #[cfg(feature = "devnet")]
 pub const MIN_SWAPPED_FOR_BONUS: u64 = 5_000_000_000;
 
-/// Smallest single treasury contribution (dust guard), 9 decimals.
-pub const MIN_CONTRIBUTION_LXR: u64 = 10_000 * 1_000_000_000;
+/// Smallest single treasury contribution, as its SOL value at the current pool price (spam guard for
+/// the contribution queue; a fixed LXR amount would get too expensive as the price rises). A short-term
+/// pool price move does not matter for this purpose.
+pub const MIN_CONTRIBUTION_SOL: u64 = 10_000_000; // 0.01 SOL
 
 /// Of the old admin stake account (blacklisted users' shares) this much goes to the refund reserve
 /// (as orphan principal + reserve debt, refilled by `refill_reserve`); the rest becomes reward shares
@@ -57,9 +59,10 @@ pub const ADMIN_STAKE_TO_RESERVE: u64 = 2_000_000_000; // 2 SOL
 pub const PPM: u128 = 1_000_000;
 /// One wallet counts at most this share of the total stake (snapshot at proposal start).
 pub const WEIGHT_CAP_PPM: u128 = 250_000; // 25 %
-/// Votes cast must reach this share of the snapshot stake (target excluded).
-pub const QUORUM_PPM: u128 = 400_000; // 40 %
-/// Distinct wallets that must vote yes.
+/// Approval unless objected (no turnout quorum): no-votes from this share of the snapshot stake
+/// (target excluded) stop a proposal, however many said yes.
+pub const OBJECTION_PPM: u128 = 100_000; // 10 %
+/// Distinct wallets that must vote yes (support; the yes-voters also receive the handed-over shares).
 pub const MIN_YES_VOTERS: u32 = 5;
 /// Nay-votes from this share of the voting wallets (by count) cancel the proposal.
 pub const VETO_BY_COUNT_PPM: u128 = 150_000; // 15 %

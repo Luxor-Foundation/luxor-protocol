@@ -179,7 +179,7 @@ pub enum ErrorCode {
     #[msg("Nothing to claim")]
     NothingToClaim,
 
-    #[msg("Contribution is below the minimum")]
+    #[msg("Contribution is below the minimum (0.01 SOL worth at the pool price)")]
     ContributionTooSmall,
 
     #[msg("Not eligible: swap enough SOL for LXR and keep the stake active")]
