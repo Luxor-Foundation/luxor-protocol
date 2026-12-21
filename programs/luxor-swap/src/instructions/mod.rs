@@ -4,6 +4,9 @@ pub use initialise_configs::*;
 pub mod purchase;
 pub use purchase::*;
 
+pub mod purchase_with_stable;
+pub use purchase_with_stable::*;
+
 pub mod buyback;
 pub use buyback::*;
 
@@ -43,3 +46,5 @@ pub mod exit_to_treasury;
 pub use exit_to_treasury::*;
 pub mod auto_refill;
 pub use auto_refill::*;
+pub mod upgrade_gov;
+pub use upgrade_gov::*;

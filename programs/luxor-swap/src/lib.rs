@@ -49,6 +49,23 @@ pub mod luxor_pool_state {
     declare_id!("3EyfibcLkHqXDDQV7hGLjFWzBPn8WsUShxnY4cu1HJs8");
 }
 
+/// Stablecoins accepted by `purchase_with_stable` (swapped to SOL at once; the protocol keeps working in SOL).
+/// Devnet: test mints of the admin with 6 decimals, mainnet: Circle USDC and Tether USDT.
+pub mod usdc_mint {
+    use anchor_lang::prelude::declare_id;
+    #[cfg(not(feature = "devnet"))]
+    declare_id!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+    #[cfg(feature = "devnet")]
+    declare_id!("A5XuDM55Z81Z8ytm3pu5mnxpQc9FQKdfVBnJvLpt5a8Q");
+}
+pub mod usdt_mint {
+    use anchor_lang::prelude::declare_id;
+    #[cfg(not(feature = "devnet"))]
+    declare_id!("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB");
+    #[cfg(feature = "devnet")]
+    declare_id!("9TeG4LLb5YPHrDUZjVAvMqu4Z3YfzqeLQ4HssxvoUvwe");
+}
+
 pub mod admin {
     use anchor_lang::prelude::declare_id;
     #[cfg(not(feature = "devnet"))]
@@ -310,6 +327,40 @@ pub mod luxor_swap {
         max_sol_amount: u64,
     ) -> Result<()> {
         instructions::purchase(ctx, lxr_to_purchase, max_sol_amount)
+    }
+
+    /// Upgrades with a staker veto: the admin proposes a buffer, the stakers may veto, anyone executes.
+    /// `code_hash`: SHA-256 of the program in the buffer (as `solana-verify get-buffer-hash`),
+    /// `source_commit`: git commit of the published source it was built from.
+    pub fn upgrade_propose(ctx: Context<UpgradePropose>, code_hash: [u8; 32], source_commit: [u8; 20]) -> Result<()> {
+        instructions::upgrade_propose(ctx, code_hash, source_commit)
+    }
+
+    pub fn upgrade_vote(ctx: Context<UpgradeVoteCast>, support: bool) -> Result<()> {
+        instructions::upgrade_vote(ctx, support)
+    }
+
+    pub fn upgrade_execute(ctx: Context<UpgradeExecute>) -> Result<()> {
+        instructions::upgrade_execute(ctx)
+    }
+
+    pub fn upgrade_close(ctx: Context<UpgradeClose>) -> Result<()> {
+        instructions::upgrade_close(ctx)
+    }
+
+    /// Emergency pause of new purchases (admin). Exits keep working.
+    pub fn set_purchase_pause(ctx: Context<SetPurchasePause>, paused: bool) -> Result<()> {
+        instructions::set_purchase_pause(ctx, paused)
+    }
+
+    /// Buy LXR with USDC or USDT: the stablecoin is swapped to exactly the SOL price in a Raydium
+    /// stablecoin/SOL pool, then the purchase runs as with SOL.
+    pub fn purchase_with_stable<'info>(
+        ctx: Context<'info, PurchaseWithStable<'info>>,
+        lxr_to_purchase: u64,
+        max_stable_in: u64,
+    ) -> Result<()> {
+        instructions::purchase_with_stable(ctx, lxr_to_purchase, max_stable_in)
     }
 
     pub fn initialise_configs(

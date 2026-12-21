@@ -48,3 +48,6 @@ pub use partner::*;
 
 pub mod contribution_queue;
 pub use contribution_queue::*;
+
+pub mod upgrade_gov;
+pub use upgrade_gov::*;

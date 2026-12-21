@@ -274,4 +274,31 @@ pub enum ErrorCode {
 
     #[msg("This wallet already has a contribution waiting in the queue")]
     QueuedContributionPending,
+
+    #[msg("Only USDC or USDT can be used to buy")]
+    StableNotAccepted,
+
+    #[msg("The stablecoin swap returned less SOL than needed")]
+    StableSwapShort,
+
+    #[msg("An upgrade proposal is already open")]
+    UpgradeOpen,
+
+    #[msg("There is no open upgrade proposal")]
+    NoUpgradeProposal,
+
+    #[msg("The buffer is not a program buffer owned by the upgrade authority PDA")]
+    InvalidUpgradeBuffer,
+
+    #[msg("The stakers vetoed this upgrade")]
+    UpgradeVetoed,
+
+    #[msg("The execution window of this upgrade has passed")]
+    UpgradeExpired,
+
+    #[msg("This upgrade can not be closed now")]
+    UpgradeNotClosable,
+
+    #[msg("An upgrade proposal must declare the code hash and the source commit")]
+    MissingCodeHash,
 }

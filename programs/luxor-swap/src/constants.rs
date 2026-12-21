@@ -108,6 +108,15 @@ pub const PROPOSAL_COOLDOWN_SECS: i64 = 120;
 #[cfg(feature = "devnet")]
 pub const BLACKLIST_BOND: u64 = 100_000_000; // 0.1 SOL
 
+// --- Upgrades with a staker veto ---
+/// Veto period of an upgrade proposal (the stakers can stop it during this time).
+#[cfg(not(feature = "devnet"))]
+pub const UPGRADE_VETO_SECS: i64 = 7 * 24 * 3600;
+#[cfg(all(feature = "devnet", not(feature = "fastgov")))]
+pub const UPGRADE_VETO_SECS: i64 = 3600;
+#[cfg(all(feature = "devnet", feature = "fastgov"))]
+pub const UPGRADE_VETO_SECS: i64 = 60;
+
 // --- Exit through the treasury ---
 /// Share of an exit's surplus (paid − fair) that buys LXR back for the treasury; the rest stays staked
 /// as orphan principal and keeps earning for the users.

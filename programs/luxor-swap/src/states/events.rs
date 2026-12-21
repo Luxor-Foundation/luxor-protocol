@@ -332,3 +332,33 @@ pub struct ContributionActivated {
     pub amount: u64,
     pub claim_effective: u64,
 }
+
+/// Emitted by `purchase_with_stable`: the stablecoin was swapped to SOL, then `LxrPurchased` follows.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct StableSwappedForPurchase {
+    pub purchaser: Pubkey,
+    /// USDC or USDT mint.
+    pub stable_mint: Pubkey,
+    /// Stablecoin paid (base units, 6 decimals).
+    pub stable_amount: u64,
+    /// SOL received from the swap and paid for the purchase (lamports).
+    pub sol_amount: u64,
+}
+
+/// Upgrades with a staker veto.
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct UpgradeProposed { pub proposal_id: u64, pub proposer: Pubkey, pub buffer: Pubkey, pub buffer_len: u64, pub end_ts: i64, pub code_hash: [u8; 32], pub source_commit: [u8; 20] }
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct UpgradeVoted { pub proposal_id: u64, pub voter: Pubkey, pub support: bool, pub weight: u64 }
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct UpgradeExecuted { pub proposal_id: u64, pub buffer: Pubkey }
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct UpgradeClosed { pub proposal_id: u64, pub vetoed: bool }
+#[event]
+#[cfg_attr(feature = "client", derive(Debug))]
+pub struct PurchasesPaused { pub paused: bool }

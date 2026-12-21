@@ -2551,6 +2551,553 @@
       ]
     },
     {
+      "name": "upgrade_propose",
+      "docs": [
+        "Upgrades with a staker veto: the admin proposes a buffer, the stakers may veto, anyone executes.",
+        "`code_hash`: SHA-256 of the program in the buffer (as `solana-verify get-buffer-hash`),",
+        "`source_commit`: git commit of the published source it was built from."
+      ],
+      "discriminator": [
+        229,
+        194,
+        229,
+        142,
+        229,
+        253,
+        250,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "upgrade_gov",
+          "writable": true
+        },
+        {
+          "name": "upgrade_meta",
+          "writable": true
+        },
+        {
+          "name": "buffer"
+        },
+        {
+          "name": "upgrade_auth"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "code_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "source_commit",
+          "type": {
+            "array": [
+              "u8",
+              20
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "upgrade_vote",
+      "discriminator": [
+        241,
+        62,
+        88,
+        120,
+        58,
+        85,
+        18,
+        4
+      ],
+      "accounts": [
+        {
+          "name": "voter",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "voter_user"
+        },
+        {
+          "name": "voter_adjust"
+        },
+        {
+          "name": "position_lock",
+          "writable": true
+        },
+        {
+          "name": "upgrade_gov",
+          "writable": true
+        },
+        {
+          "name": "vote_record",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "support",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "upgrade_execute",
+      "discriminator": [
+        250,
+        243,
+        146,
+        202,
+        74,
+        57,
+        84,
+        30
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone, once the veto period is over."
+          ],
+          "signer": true
+        },
+        {
+          "name": "upgrade_gov",
+          "writable": true
+        },
+        {
+          "name": "program_data",
+          "writable": true
+        },
+        {
+          "name": "program",
+          "writable": true
+        },
+        {
+          "name": "buffer",
+          "writable": true
+        },
+        {
+          "name": "spill",
+          "writable": true
+        },
+        {
+          "name": "upgrade_auth"
+        },
+        {
+          "name": "rent"
+        },
+        {
+          "name": "clock"
+        },
+        {
+          "name": "bpf_loader"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "upgrade_close",
+      "discriminator": [
+        17,
+        111,
+        155,
+        171,
+        52,
+        96,
+        62,
+        124
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "upgrade_gov",
+          "writable": true
+        },
+        {
+          "name": "buffer",
+          "writable": true
+        },
+        {
+          "name": "proposer",
+          "writable": true
+        },
+        {
+          "name": "upgrade_auth"
+        },
+        {
+          "name": "bpf_loader"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_purchase_pause",
+      "docs": [
+        "Emergency pause of new purchases (admin). Exits keep working."
+      ],
+      "discriminator": [
+        23,
+        35,
+        20,
+        14,
+        69,
+        250,
+        247,
+        113
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "global_config",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "purchase_with_stable",
+      "docs": [
+        "Buy LXR with USDC or USDT: the stablecoin is swapped to exactly the SOL price in a Raydium",
+        "stablecoin/SOL pool, then the purchase runs as with SOL."
+      ],
+      "discriminator": [
+        255,
+        41,
+        41,
+        174,
+        218,
+        88,
+        63,
+        110
+      ],
+      "accounts": [
+        {
+          "name": "purchase",
+          "accounts": [
+            {
+              "name": "owner",
+              "docs": [
+                "User paying SOL and receiving LXR."
+              ],
+              "writable": true,
+              "signer": true
+            },
+            {
+              "name": "global_config",
+              "docs": [
+                "Global configuration; purchase must be enabled."
+              ]
+            },
+            {
+              "name": "luxor_vault",
+              "docs": [
+                "Program treasury vault that holds LUXOR to be sold to users."
+              ],
+              "writable": true
+            },
+            {
+              "name": "user_stake_info",
+              "docs": [
+                "Per-user staking metadata (created lazily)."
+              ],
+              "writable": true
+            },
+            {
+              "name": "position_lock",
+              "docs": [
+                "Refund snapshot and lock (see `sell_with_refund`). Created on the first",
+                "purchase; kept up to date by every later one."
+              ],
+              "writable": true
+            },
+            {
+              "name": "share_adjust",
+              "docs": [
+                "Reward shares handed in/out (blacklist, one-time admin stake transfer). Created on first use."
+              ],
+              "writable": true
+            },
+            {
+              "name": "treasury_pool",
+              "docs": [
+                "Contributor bookkeeping: their claims shrink as LXR leave the treasury vault."
+              ],
+              "writable": true
+            },
+            {
+              "name": "stake_info",
+              "docs": [
+                "Global stake meta (totals and reward indices)."
+              ],
+              "writable": true
+            },
+            {
+              "name": "authority",
+              "docs": [
+                "Program authority PDA used for stake delegation.",
+                ""
+              ]
+            },
+            {
+              "name": "luxor_mint",
+              "docs": [
+                "Canonical LUXOR mint."
+              ]
+            },
+            {
+              "name": "owner_lxr_token",
+              "docs": [
+                "Payer's LXR ATA; created if missing so they can receive purchased LXR."
+              ],
+              "writable": true
+            },
+            {
+              "name": "stake_pda",
+              "docs": [
+                "Stake account (PDA) that receives SOL and is delegated to `vote_account`.",
+                ""
+              ],
+              "writable": true
+            },
+            {
+              "name": "vote_account",
+              "docs": [
+                "Target validator vote account to which stake is delegated.",
+                ""
+              ]
+            },
+            {
+              "name": "stake_program",
+              "docs": [
+                "Stake program (CPI target).",
+                ""
+              ]
+            },
+            {
+              "name": "clock",
+              "docs": [
+                "Clock sysvar required by `delegate_stake`.",
+                ""
+              ]
+            },
+            {
+              "name": "stake_history",
+              "docs": [
+                "Stake history sysvar required by `delegate_stake` (not decoded: the automatic staking step reads it lazily).",
+                ""
+              ]
+            },
+            {
+              "name": "stake_config",
+              "docs": [
+                "Stake config account required by `delegate_stake` (fixed program address).",
+                ""
+              ]
+            },
+            {
+              "name": "auto_stake_state",
+              "docs": [
+                "Which transient stake account is in use and what it received (see `auto_stake_step`)."
+              ],
+              "writable": true
+            },
+            {
+              "name": "deposit_stake_pda",
+              "docs": [
+                "Transient stake account used to stake new deposits automatically.",
+                "",
+                "automatic staking when it is not (a swap must never fail because a client used a stale cycle)."
+              ],
+              "writable": true
+            },
+            {
+              "name": "epoch_rewards",
+              "docs": [
+                "EpochRewards sysvar: while it is active the Stake program refuses stake operations, so the automatic",
+                "staking step waits (read as an account; it may be missing on test validators, which counts as \"not active\").",
+                ""
+              ]
+            },
+            {
+              "name": "rent",
+              "docs": [
+                "Rent sysvar, required by the Stake `initialize` CPI of the automatic staking step.",
+                ""
+              ]
+            },
+            {
+              "name": "pool_state",
+              "docs": [
+                "Raydium pool state used to compute swap price for LXR in SOL terms.",
+                ""
+              ]
+            },
+            {
+              "name": "token_0_vault",
+              "docs": [
+                "Pool vault for token_0 (pricing input)."
+              ]
+            },
+            {
+              "name": "token_1_vault",
+              "docs": [
+                "Pool vault for token_1 (pricing output)."
+              ]
+            },
+            {
+              "name": "token_program",
+              "docs": [
+                "SPL Token-2022 interface program."
+              ]
+            },
+            {
+              "name": "associated_token_program",
+              "docs": [
+                "Associated Token Program (for ATA creation)."
+              ]
+            },
+            {
+              "name": "system_program",
+              "docs": [
+                "System Program (for SOL transfers)."
+              ]
+            },
+            {
+              "name": "bonus_state",
+              "docs": [
+                "Rewards of the ownerless stake (see `BonusState`)."
+              ],
+              "writable": true
+            },
+            {
+              "name": "bonus_position",
+              "writable": true
+            },
+            {
+              "name": "luxor_reward_vault",
+              "docs": [
+                "Reward vault: forfeited rewards of a wallet that holds less than its basis leave it."
+              ],
+              "writable": true
+            },
+            {
+              "name": "treasury_queue_vault",
+              "docs": [
+                "Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full)."
+              ],
+              "writable": true
+            }
+          ]
+        },
+        {
+          "name": "stable_mint",
+          "docs": [
+            "USDC or USDT."
+          ]
+        },
+        {
+          "name": "owner_stable_token",
+          "docs": [
+            "Buyer's stablecoin account (pays the swap)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner_wsol_token",
+          "docs": [
+            "Buyer's WSOL account: receives the swap output and is closed into the buyer's wallet right after."
+          ],
+          "writable": true
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "stable_pool_state",
+          "writable": true
+        },
+        {
+          "name": "stable_pool_vault_in",
+          "docs": [
+            "Pool vault of the stablecoin (swap input)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stable_pool_vault_out",
+          "docs": [
+            "Pool vault of WSOL (swap output)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stable_amm_config"
+        },
+        {
+          "name": "stable_observation",
+          "writable": true
+        },
+        {
+          "name": "raydium_authority"
+        },
+        {
+          "name": "raydium_cpmm_program"
+        },
+        {
+          "name": "spl_token_program",
+          "docs": [
+            "Classic SPL Token program (USDC, USDT and WSOL)."
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "lxr_to_purchase",
+          "type": "u64"
+        },
+        {
+          "name": "max_stable_in",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "initialise_configs",
       "discriminator": [
         15,
@@ -2961,6 +3508,45 @@
         51,
         29,
         117
+      ]
+    },
+    {
+      "name": "UpgradeGov",
+      "discriminator": [
+        110,
+        187,
+        233,
+        4,
+        162,
+        179,
+        205,
+        132
+      ]
+    },
+    {
+      "name": "UpgradeMeta",
+      "discriminator": [
+        81,
+        230,
+        96,
+        144,
+        142,
+        137,
+        140,
+        62
+      ]
+    },
+    {
+      "name": "UpgradeVote",
+      "discriminator": [
+        30,
+        142,
+        15,
+        167,
+        172,
+        15,
+        186,
+        203
       ]
     },
     {
@@ -4237,6 +4823,158 @@
       }
     },
     {
+      "name": "UpgradeGov",
+      "docs": [
+        "Upgrades with a staker veto (\"approval unless objected\"):",
+        "1. The admin (multisig) writes the new program to a buffer, hands the buffer authority to the",
+        "`upgrade_auth` PDA (from then on nobody can change the code in it) and calls `upgrade_propose`.",
+        "2. During the veto period eligible stakers may vote (`upgrade_vote`). A yes-vote only counts",
+        "against a veto by wallet count; no vote at all means the proposal passes.",
+        "3. After the veto period anyone runs `upgrade_execute` (within the execution window).",
+        "A vetoed, withdrawn or expired proposal is closed with `upgrade_close` (buffer rent back to the proposer).",
+        "A larger program needs more room first: anyone can send the loader's `ExtendProgram` directly (no",
+        "authority needed, at least 10 KB; a program cannot do this through a CPI)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "proposal_id",
+            "docs": [
+              "Counts proposals; the open one has this id."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "buffer",
+            "docs": [
+              "Buffer account with the new program (its authority is the `upgrade_auth` PDA)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "buffer_len",
+            "docs": [
+              "Size of the buffer account when proposed (code can no longer change; shown for verification)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "snapshot_total",
+            "docs": [
+              "Total stake when proposed (basis of the veto threshold and the weight cap)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "yes_weight",
+            "type": "u128"
+          },
+          {
+            "name": "no_weight",
+            "type": "u128"
+          },
+          {
+            "name": "yes_count",
+            "type": "u32"
+          },
+          {
+            "name": "no_count",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UpgradeMeta",
+      "docs": [
+        "The proposer's declaration for proposal `proposal_id`: the SHA-256 of the program in the buffer (the",
+        "buffer data after its 37-byte header, trailing zero bytes removed, the same value as",
+        "`solana-verify get-buffer-hash`) and the git commit of the published source it was built from.",
+        "The program cannot hash 1.8 MB inside one transaction; the buffer can no longer change, so anyone",
+        "can recompute the hash and build the commit to compare before the veto period ends."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "code_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "source_commit",
+            "type": {
+              "array": [
+                "u8",
+                20
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "UpgradeVote",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "weight",
+            "type": "u64"
+          },
+          {
+            "name": "support",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
       "name": "UserStakeInfo",
       "docs": [
         "Stores staking and reward-related data for a single user.",
@@ -5205,6 +5943,18 @@
       }
     },
     {
+      "name": "PurchasesPaused",
+      "type": {
+        "fields": [
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "RefundTicketCreated",
       "type": {
         "fields": [
@@ -5357,6 +6107,42 @@
     },
     {
       "docs": [
+        "Emitted by `purchase_with_stable`: the stablecoin was swapped to SOL, then `LxrPurchased` follows."
+      ],
+      "name": "StableSwappedForPurchase",
+      "type": {
+        "fields": [
+          {
+            "name": "purchaser",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "USDC or USDT mint."
+            ],
+            "name": "stable_mint",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "Stablecoin paid (base units, 6 decimals)."
+            ],
+            "name": "stable_amount",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "SOL received from the swap and paid for the purchase (lamports)."
+            ],
+            "name": "sol_amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
         "A user added LXR to the treasury."
       ],
       "name": "TreasuryContributed",
@@ -5395,6 +6181,111 @@
           },
           {
             "name": "lxr_waiting",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "UpgradeClosed",
+      "type": {
+        "fields": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "vetoed",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "UpgradeExecuted",
+      "type": {
+        "fields": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "buffer",
+            "type": "pubkey"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
+        "Upgrades with a staker veto."
+      ],
+      "name": "UpgradeProposed",
+      "type": {
+        "fields": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "buffer",
+            "type": "pubkey"
+          },
+          {
+            "name": "buffer_len",
+            "type": "u64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "code_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "source_commit",
+            "type": {
+              "array": [
+                "u8",
+                20
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "UpgradeVoted",
+      "type": {
+        "fields": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "voter",
+            "type": "pubkey"
+          },
+          {
+            "name": "support",
+            "type": "bool"
+          },
+          {
+            "name": "weight",
             "type": "u64"
           }
         ],
@@ -5793,6 +6684,19 @@
       ]
     },
     {
+      "name": "PurchasesPaused",
+      "discriminator": [
+        104,
+        44,
+        220,
+        114,
+        169,
+        91,
+        219,
+        44
+      ]
+    },
+    {
       "name": "RefundTicketCreated",
       "discriminator": [
         163,
@@ -5858,6 +6762,19 @@
       ]
     },
     {
+      "name": "StableSwappedForPurchase",
+      "discriminator": [
+        148,
+        252,
+        45,
+        246,
+        35,
+        255,
+        200,
+        207
+      ]
+    },
+    {
       "name": "TreasuryContributed",
       "discriminator": [
         115,
@@ -5881,6 +6798,58 @@
         87,
         211,
         214
+      ]
+    },
+    {
+      "name": "UpgradeClosed",
+      "discriminator": [
+        76,
+        121,
+        250,
+        37,
+        185,
+        165,
+        80,
+        223
+      ]
+    },
+    {
+      "name": "UpgradeExecuted",
+      "discriminator": [
+        20,
+        196,
+        184,
+        29,
+        29,
+        16,
+        114,
+        94
+      ]
+    },
+    {
+      "name": "UpgradeProposed",
+      "discriminator": [
+        254,
+        154,
+        236,
+        63,
+        109,
+        78,
+        234,
+        230
+      ]
+    },
+    {
+      "name": "UpgradeVoted",
+      "discriminator": [
+        26,
+        118,
+        216,
+        231,
+        48,
+        54,
+        190,
+        230
       ]
     },
     {
@@ -6327,6 +7296,51 @@
       "code": 6085,
       "name": "QueuedContributionPending",
       "msg": "This wallet already has a contribution waiting in the queue"
+    },
+    {
+      "code": 6086,
+      "name": "StableNotAccepted",
+      "msg": "Only USDC or USDT can be used to buy"
+    },
+    {
+      "code": 6087,
+      "name": "StableSwapShort",
+      "msg": "The stablecoin swap returned less SOL than needed"
+    },
+    {
+      "code": 6088,
+      "name": "UpgradeOpen",
+      "msg": "An upgrade proposal is already open"
+    },
+    {
+      "code": 6089,
+      "name": "NoUpgradeProposal",
+      "msg": "There is no open upgrade proposal"
+    },
+    {
+      "code": 6090,
+      "name": "InvalidUpgradeBuffer",
+      "msg": "The buffer is not a program buffer owned by the upgrade authority PDA"
+    },
+    {
+      "code": 6091,
+      "name": "UpgradeVetoed",
+      "msg": "The stakers vetoed this upgrade"
+    },
+    {
+      "code": 6092,
+      "name": "UpgradeExpired",
+      "msg": "The execution window of this upgrade has passed"
+    },
+    {
+      "code": 6093,
+      "name": "UpgradeNotClosable",
+      "msg": "This upgrade can not be closed now"
+    },
+    {
+      "code": 6094,
+      "name": "MissingCodeHash",
+      "msg": "An upgrade proposal must declare the code hash and the source commit"
     }
   ]
 }

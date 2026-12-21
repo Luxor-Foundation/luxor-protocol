@@ -292,120 +292,10 @@ pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase
     }
 
     
-    // --- Load and validate pool state/vaults used for pricing ---
-    let pool_state_info = &ctx.accounts.pool_state;
-    let pool_state = PoolState::try_deserialize(&mut &pool_state_info.data.borrow()[..])?;
-    require_keys_eq!(pool_state.token_0_vault, ctx.accounts.token_0_vault.key());
-    require_keys_eq!(pool_state.token_1_vault, ctx.accounts.token_1_vault.key());
-
-    // Exact tokens user wants to receive (post any transfer fee logic, if applicable).
-    let mut amount_out_with_transfer_fee = lxr_to_purchase;
-
+    let (total_sol_needed, fair_sol) = quote_purchase(&ctx.accounts, lxr_to_purchase)?;
     let stake_info = &mut ctx.accounts.stake_info;
     let user_stake_info = &mut ctx.accounts.user_stake_info;
     let global_config = &ctx.accounts.global_config;
-
-
-    // new added code   
-    if user_stake_info.owner == Pubkey::default() && stake_info.total_stake_count + 1  <= global_config.max_stake_count_to_get_bonus {
-       // Compute the bonus in u128. In u64 this multiply overflows once the
-       // purchase exceeds u64::MAX / bonus_rate - about 184,467 LXR at the
-       // configured rate of 100_000 - so every purchase above roughly 1.63 SOL
-       // panicked here. Only first-time buyers take this branch, which is why
-       // it looked like "new users cannot buy more than ~1.6 SOL". The else
-       // branch below already used u128 for exactly this reason.
-       let bonus = u128::from(amount_out_with_transfer_fee)
-        .checked_mul(u128::from(global_config.bonus_rate)).unwrap()
-        .checked_div(u128::from(FEE_RATE_DENOMINATOR_VALUE)).unwrap();
-       amount_out_with_transfer_fee = amount_out_with_transfer_fee
-        .checked_sub(u64::try_from(bonus).unwrap()).unwrap();
-    } else {
-        // try_from, not `as u64`: the cast wraps silently on overflow, which
-        // would mis-price the trade instead of failing it.
-        amount_out_with_transfer_fee = u64::try_from(
-            u128::from(amount_out_with_transfer_fee)
-            .checked_mul(crate::instructions::exit_to_treasury::premium_numerator(
-                global_config.initial_lxr_allocation_vault,
-                ctx.accounts.luxor_vault.amount,
-            )).unwrap()
-            .checked_div(ctx.accounts.luxor_vault.amount as u128 * crate::constants::BPS_DENOMINATOR).unwrap()
-        ).unwrap();
-    }
-    msg!("amount_out_with_transfer_fee (post-bonus/scaling): {}", amount_out_with_transfer_fee);
-
-    // Compute swap parameters from pool state/current vault balances.
-    let SwapParams {
-        trade_direction : _,
-        total_input_token_amount,
-        total_output_token_amount,
-        token_0_price_x64: _,
-        token_1_price_x64: _,
-        is_creator_fee_on_input,
-    } = pool_state.get_swap_params(
-        ctx.accounts.token_0_vault.key(),
-        ctx.accounts.token_1_vault.key(),
-        ctx.accounts.token_0_vault.amount,
-        ctx.accounts.token_1_vault.amount,
-    )?;
-
-    // Constant-product before swap (sanity/invariant check).
-    let constant_before = u128::from(total_input_token_amount)
-        .checked_mul(u128::from(total_output_token_amount))
-        .unwrap();
-
-    // Compute creator fee rate (example uses 500 as a baseline).
-    let creator_fee_rate =
-        pool_state.adjust_creator_fee_rate(500);
-
-    // Price the exact-output trade (how much SOL is needed).
-    let result = CurveCalculator::swap_base_output(
-        u128::from(amount_out_with_transfer_fee),
-        u128::from(total_input_token_amount),
-        u128::from(total_output_token_amount),
-        2500,          // trade fee
-        creator_fee_rate,
-        120000,        // protocol fee
-        40000,         // fund fee
-        is_creator_fee_on_input,
-    )
-    .ok_or(ErrorCode::ZeroTradingTokens)?;
-
-    // Constant-product after swap must be ≥ before (no reversal of invariant).
-    let constant_after = u128::from(result.new_input_vault_amount)
-        .checked_mul(u128::from(result.new_output_vault_amount))
-        .unwrap();
-    
-    // Must receive exactly what was requested.
-    require_eq!(
-        u64::try_from(result.output_amount).unwrap(),
-        amount_out_with_transfer_fee
-    );
-    
-    require_gte!(constant_after, constant_before);
-
-    // Raw SOL needed from pricing path.
-    let total_sol_needed = u64::try_from(result.input_amount).unwrap();
-    
-    
-
-    msg!("total_sol_needed (raydium output): {}", total_sol_needed);
-
-    // What the Raydium pool itself would charge for exactly the LXR the user
-    // receives. The protocol's own price premium (inventory scaling) is not part
-    // of it and is therefore never refunded; a bonus discount is capped at the
-    // amount really paid.
-    let fair_sol = CurveCalculator::swap_base_output(
-        u128::from(lxr_to_purchase),
-        u128::from(total_input_token_amount),
-        u128::from(total_output_token_amount),
-        2500,
-        creator_fee_rate,
-        120000,
-        40000,
-        is_creator_fee_on_input,
-    )
-    .and_then(|r| u64::try_from(r.input_amount).ok())
-    .map_or(total_sol_needed, |c| c.min(total_sol_needed));
 
     // --- Bonus / post-bonus pricing adjustments ---
     // if user_stake_info.owner == Pubkey::default() && stake_info.total_stake_count + 1  <= global_config.max_stake_count_to_get_bonus {
@@ -631,6 +521,127 @@ pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase
         }
     }
     Ok(())
+}
+
+/// SOL the buyer pays for exactly `lxr_to_purchase` LXR, and its fair value at the pure pool price.
+/// Shared by `purchase` and `purchase_with_stable` (which must know the SOL amount before it swaps).
+pub fn quote_purchase(a: &Purchase, lxr_to_purchase: u64) -> Result<(u64, u64)> {
+    // --- Load and validate pool state/vaults used for pricing ---
+    let pool_state_info = &a.pool_state;
+    let pool_state = PoolState::try_deserialize(&mut &pool_state_info.data.borrow()[..])?;
+    require_keys_eq!(pool_state.token_0_vault, a.token_0_vault.key());
+    require_keys_eq!(pool_state.token_1_vault, a.token_1_vault.key());
+
+    // Exact tokens user wants to receive (post any transfer fee logic, if applicable).
+    let mut amount_out_with_transfer_fee = lxr_to_purchase;
+
+    let stake_info = &a.stake_info;
+    let user_stake_info = &a.user_stake_info;
+    let global_config = &a.global_config;
+
+
+    // new added code   
+    if user_stake_info.owner == Pubkey::default() && stake_info.total_stake_count + 1  <= global_config.max_stake_count_to_get_bonus {
+       // Compute the bonus in u128. In u64 this multiply overflows once the
+       // purchase exceeds u64::MAX / bonus_rate - about 184,467 LXR at the
+       // configured rate of 100_000 - so every purchase above roughly 1.63 SOL
+       // panicked here. Only first-time buyers take this branch, which is why
+       // it looked like "new users cannot buy more than ~1.6 SOL". The else
+       // branch below already used u128 for exactly this reason.
+       let bonus = u128::from(amount_out_with_transfer_fee)
+        .checked_mul(u128::from(global_config.bonus_rate)).unwrap()
+        .checked_div(u128::from(FEE_RATE_DENOMINATOR_VALUE)).unwrap();
+       amount_out_with_transfer_fee = amount_out_with_transfer_fee
+        .checked_sub(u64::try_from(bonus).unwrap()).unwrap();
+    } else {
+        // try_from, not `as u64`: the cast wraps silently on overflow, which
+        // would mis-price the trade instead of failing it.
+        amount_out_with_transfer_fee = u64::try_from(
+            u128::from(amount_out_with_transfer_fee)
+            .checked_mul(crate::instructions::exit_to_treasury::premium_numerator(
+                global_config.initial_lxr_allocation_vault,
+                a.luxor_vault.amount,
+            )).unwrap()
+            .checked_div(a.luxor_vault.amount as u128 * crate::constants::BPS_DENOMINATOR).unwrap()
+        ).unwrap();
+    }
+    msg!("amount_out_with_transfer_fee (post-bonus/scaling): {}", amount_out_with_transfer_fee);
+
+    // Compute swap parameters from pool state/current vault balances.
+    let SwapParams {
+        trade_direction : _,
+        total_input_token_amount,
+        total_output_token_amount,
+        token_0_price_x64: _,
+        token_1_price_x64: _,
+        is_creator_fee_on_input,
+    } = pool_state.get_swap_params(
+        a.token_0_vault.key(),
+        a.token_1_vault.key(),
+        a.token_0_vault.amount,
+        a.token_1_vault.amount,
+    )?;
+
+    // Constant-product before swap (sanity/invariant check).
+    let constant_before = u128::from(total_input_token_amount)
+        .checked_mul(u128::from(total_output_token_amount))
+        .unwrap();
+
+    // Compute creator fee rate (example uses 500 as a baseline).
+    let creator_fee_rate =
+        pool_state.adjust_creator_fee_rate(500);
+
+    // Price the exact-output trade (how much SOL is needed).
+    let result = CurveCalculator::swap_base_output(
+        u128::from(amount_out_with_transfer_fee),
+        u128::from(total_input_token_amount),
+        u128::from(total_output_token_amount),
+        2500,          // trade fee
+        creator_fee_rate,
+        120000,        // protocol fee
+        40000,         // fund fee
+        is_creator_fee_on_input,
+    )
+    .ok_or(ErrorCode::ZeroTradingTokens)?;
+
+    // Constant-product after swap must be ≥ before (no reversal of invariant).
+    let constant_after = u128::from(result.new_input_vault_amount)
+        .checked_mul(u128::from(result.new_output_vault_amount))
+        .unwrap();
+    
+    // Must receive exactly what was requested.
+    require_eq!(
+        u64::try_from(result.output_amount).unwrap(),
+        amount_out_with_transfer_fee
+    );
+    
+    require_gte!(constant_after, constant_before);
+
+    // Raw SOL needed from pricing path.
+    let total_sol_needed = u64::try_from(result.input_amount).unwrap();
+    
+    
+
+    msg!("total_sol_needed (raydium output): {}", total_sol_needed);
+
+    // What the Raydium pool itself would charge for exactly the LXR the user
+    // receives. The protocol's own price premium (inventory scaling) is not part
+    // of it and is therefore never refunded; a bonus discount is capped at the
+    // amount really paid.
+    let fair_sol = CurveCalculator::swap_base_output(
+        u128::from(lxr_to_purchase),
+        u128::from(total_input_token_amount),
+        u128::from(total_output_token_amount),
+        2500,
+        creator_fee_rate,
+        120000,
+        40000,
+        is_creator_fee_on_input,
+    )
+    .and_then(|r| u64::try_from(r.input_amount).ok())
+    .map_or(total_sol_needed, |c| c.min(total_sol_needed));
+
+    Ok((total_sol_needed, fair_sol))
 }
 
 pub fn load_stake_state(ai: &AccountInfo) -> Result<StakeStateV2> {

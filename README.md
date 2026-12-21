@@ -8,15 +8,17 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program | `b0090ff3dc52c020e7c92c9e77159013ce87cc2d1d58dc939454cbdfa1d4ff80` |
-| Size | 1,741,632 bytes |
+| SHA-256 of the program file | `3c73137527840885f39bf661f05cd1d1fe0284af8508b42e817d2691d4869632` |
+| Code hash (`solana-verify`) | `dd707aad1270d9c58bbc7b00e3f79c315fa989157db5d9a945024d5e15e5ae23` |
+| Size | 1,889,864 bytes |
+| Upgrade authority | `3F2Kg5gkoaXdgEep1eQKjKwKomkX8QrZ6VTF15dyr66B` (the program's own address, staker veto) |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
 
 > **Status: test version on devnet, not independently audited.** Devnet SOL and LXR have no value.
-> On devnet the program can still be upgraded by the test admin wallet
-> `7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv`, so the team can fix bugs found in the test.
-> Every upgrade can be checked again with the steps below.
+> On devnet the upgrade authority already lies with the program itself: the test admin wallet
+> `7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv` can only propose an upgrade, and the stakers can veto it
+> (see "Upgrades with staker veto" below). Every upgrade can be checked again with the steps below.
 > The mainnet program (`LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg`) is built from the same code
 > without the `devnet` feature and is not yet updated to this version.
 
@@ -39,6 +41,9 @@ There is no admin who can move user funds: every maintenance step can be trigger
   right away, the rest is queued as a refund ticket and paid in order. Half of the purchase premium is booked
   for an LXR buyback into the treasury, which anyone can trigger in small steps. This is the sale the test
   website uses; it does not sell into the pool.
+- **Swap with USDC or USDT** (`purchase_with_stable`): the stablecoin is swapped for exactly the SOL
+  price in the Raydium CPMM pool (stablecoin/WSOL) within the same transaction, then the purchase runs as with
+  SOL. Only USDC and USDT are accepted; the program itself only works with SOL.
 - **Sell with refund** (`sell_with_refund`): the older variant that sells LXR into the pool and pays the
   shortfall from the reserve. Each sale must reach at least 97 % of the time-weighted and of the current
   pool price. It stays in the program but is no longer used by the website.
@@ -68,11 +73,47 @@ There is no admin who can move user funds: every maintenance step can be trigger
   back 100 % of the deposited SOL: from the reserve right away, the rest as a refund ticket.
 - **Bonus from sold stakes** (`sync_bonus`): the rewards of stake that no longer has an owner go to
   positions above a threshold (5 SOL on devnet, 10 SOL on mainnet).
+- **Upgrades with staker veto** (`upgrade_propose`, `upgrade_vote`, `upgrade_execute`, `upgrade_close`,
+  `set_purchase_pause`): see the section below.
 - **One-time setup and handover** (`initialise_configs`, `claim_admin_stake`, `register_position`).
 - **Devnet test helpers** (`dev_close_legacy`, `dev_seed_admin_stake`): work only in the devnet build.
 
 Thresholds and time limits differ between devnet (short) and mainnet (long); see
 `programs/luxor-swap/src/constants.rs`.
+
+## Upgrades with staker veto
+
+The program's upgrade authority is its own address `upgrade_auth`. Nobody holds a key for it; the program
+signs an upgrade only through `upgrade_execute`.
+
+1. The team writes the new program to a buffer and hands the buffer authority to `upgrade_auth`.
+   From then on nobody can change the buffer.
+2. The team proposes it with `upgrade_propose` and must declare the **code hash** of the new program
+   (SHA-256 as `solana-verify` computes it) and the **git commit** of this repository it was built from.
+3. During the veto period (7 days on mainnet, 1 hour on devnet) eligible stakers can object
+   (same eligibility as for takeover votes). The upgrade is stopped when no-votes reach 10 % of the stake,
+   or when at least 5 wallets object and they carry more than a third of the votes cast.
+4. Without a veto anyone can carry it out within 7 days (1 day on devnet). A vetoed, withdrawn or expired
+   proposal is closed by `upgrade_close`; the buffer rent goes back to the proposer.
+
+The team can also pause new purchases in an emergency (`set_purchase_pause`); exits, rewards and votes
+keep working. To make room for a larger program anyone can send the loader's `ExtendProgram` directly.
+
+### Check an open upgrade proposal
+
+The test website (Protocol page) shows the declared hash and commit and recomputes the buffer hash in
+your browser. To check it fully yourself:
+
+```bash
+solana-verify get-buffer-hash <buffer> --url devnet          # hash of the proposed program
+git checkout <commit>                                       # the declared source
+cd programs/luxor-swap && cargo build-sbf --features devnet --sbf-out-dir ../../target/deploy && cd ../..
+solana-verify get-executable-hash target/deploy/luxor_swap.so
+```
+
+All three hashes (declared, buffer, your build) must be equal. If they differ, vote veto.
+After an upgrade, `solana-verify get-program-hash 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD --url devnet`
+gives the hash of the running program.
 
 ## Layout
 
@@ -106,7 +147,8 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `b0090ff3dc52c020e7c92c9e77159013ce87cc2d1d58dc939454cbdfa1d4ff80`.
+Both hashes must be `3c73137527840885f39bf661f05cd1d1fe0284af8508b42e817d2691d4869632`.
+(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `dd707aad1270d9c58bbc7b00e3f79c315fa989157db5d9a945024d5e15e5ae23`.)
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -116,7 +158,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 71 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule).
+runs the 74 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule, upgrade veto).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 
