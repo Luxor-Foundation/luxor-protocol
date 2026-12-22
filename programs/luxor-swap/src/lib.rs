@@ -214,6 +214,11 @@ pub mod luxor_swap {
         instructions::claim_admin_stake(ctx)
     }
 
+    /// Takes (part of) the refundable admin deposit back after the holding period (100 % of the SOL).
+    pub fn withdraw_admin_deposit(ctx: Context<WithdrawAdminDeposit>, sol_amount: u64, ticket_nonce: u64) -> Result<()> {
+        instructions::withdraw_admin_deposit(ctx, sol_amount, ticket_nonce)
+    }
+
     /// Bring a wallet's bonus weight up to date (anyone may call).
     pub fn sync_bonus(ctx: Context<SyncBonus>) -> Result<()> {
         instructions::sync_bonus(ctx)

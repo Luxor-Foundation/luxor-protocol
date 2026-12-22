@@ -8,9 +8,9 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program file | `39090f5f5553e32216afdea8f2976dbaf1b71ad5c044a5279a55e0b4bba95a0a` |
-| Code hash (`solana-verify`) | `c9be9eae139260f5a0f7082d4e5e28a6e22f7cd2b995d1d1e2dcac99033c862b` |
-| Size | 1,933,568 bytes |
+| SHA-256 of the program file | `10dbddf62ca0656c1431e5c596793da3836dbd049911babe3626a279070ffed9` |
+| Code hash (`solana-verify`) | `468c66da715d72da1d173052a8405c579084e764252abaadd1e630c67b12000b` |
+| Size | 1,983,176 bytes |
 | Upgrade authority | `3F2Kg5gkoaXdgEep1eQKjKwKomkX8QrZ6VTF15dyr66B` (the program's own address, staker veto) |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
@@ -19,8 +19,8 @@ built from exactly this code.
 > On devnet the upgrade authority already lies with the program itself: the test admin wallet
 > `7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv` can only propose an upgrade, and the stakers can veto it
 > (see "Upgrades with staker veto" below). Every upgrade can be checked again with the steps below.
-> This version is proposed as devnet upgrade #4 (2026-12-22) and runs once the veto period is over;
-> until then devnet runs the previous version (code hash `dd707aad…e5ae23`, commit `2ddf7b1`).
+> This version is proposed as devnet upgrade #5 (2026-12-22) and runs once the veto period is over;
+> until then devnet runs the previous version (code hash `c9be9eae…3c862b`, commit `a6cf52d`).
 > The mainnet program (`LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg`) is built from the same code
 > without the `devnet` feature and is not yet updated to this version.
 
@@ -81,8 +81,9 @@ There is no admin who can move user funds: every maintenance step can be trigger
   `set_purchase_pause`): see the section below.
 - **One-time setup and handover** (`initialise_configs`, `claim_admin_stake`, `register_position`).
   `claim_admin_stake` hands the shares of the old admin stake account over once: a fixed part goes to the
-  refund reserve, the rest becomes the owner's deposit like a purchase at the pool price (LXR from the
-  treasury, fully refundable after the normal holding period). `register_position` is only kept for older clients.
+  refund reserve, the rest stays staked for the owner and is booked as an admin deposit in SOL (no LXR is
+  moved). After a holding period (7 days on mainnet) `withdraw_admin_deposit` returns it in full or in parts:
+  paid at once from the free reserve, the rest as a refund ticket; the withdrawn SOL stop earning rewards. `register_position` is only kept for older clients.
 - **Devnet test helpers** (`dev_close_legacy`, `dev_seed_admin_stake`): work only in the devnet build.
 
 Thresholds and time limits differ between devnet (short) and mainnet (long); see
@@ -154,8 +155,8 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `39090f5f5553e32216afdea8f2976dbaf1b71ad5c044a5279a55e0b4bba95a0a`.
-(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `c9be9eae139260f5a0f7082d4e5e28a6e22f7cd2b995d1d1e2dcac99033c862b`.)
+Both hashes must be `10dbddf62ca0656c1431e5c596793da3836dbd049911babe3626a279070ffed9`.
+(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `468c66da715d72da1d173052a8405c579084e764252abaadd1e630c67b12000b`.)
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -165,7 +166,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 76 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule, upgrade veto).
+runs the 75 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule, upgrade veto).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 

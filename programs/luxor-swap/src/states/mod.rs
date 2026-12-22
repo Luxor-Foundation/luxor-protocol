@@ -51,3 +51,6 @@ pub use contribution_queue::*;
 
 pub mod upgrade_gov;
 pub use upgrade_gov::*;
+
+pub mod admin_deposit;
+pub use admin_deposit::*;

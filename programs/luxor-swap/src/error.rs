@@ -301,4 +301,10 @@ pub enum ErrorCode {
 
     #[msg("An upgrade proposal must declare the code hash and the source commit")]
     MissingCodeHash,
+
+    #[msg("The admin deposit is still in its holding period")]
+    AdminDepositLocked,
+
+    #[msg("Amount must be between 1 and the admin deposit still open")]
+    AdminDepositAmount,
 }

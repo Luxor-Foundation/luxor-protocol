@@ -1011,56 +1011,114 @@
           "writable": true
         },
         {
-          "name": "position_lock",
+          "name": "admin_deposit",
           "docs": [
-            "Refund snapshot of the wallet (a position from before the upgrade gets `legacy_fair` first)."
+            "The refundable part (created here, once)."
+          ],
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "withdraw_admin_deposit",
+      "docs": [
+        "Takes (part of) the refundable admin deposit back after the holding period (100 % of the SOL)."
+      ],
+      "discriminator": [
+        120,
+        67,
+        67,
+        32,
+        108,
+        204,
+        116,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "global_config"
+        },
+        {
+          "name": "stake_info"
+        },
+        {
+          "name": "admin_deposit",
+          "writable": true
+        },
+        {
+          "name": "user_stake_info",
+          "writable": true
+        },
+        {
+          "name": "share_adjust",
+          "writable": true
+        },
+        {
+          "name": "position_lock"
+        },
+        {
+          "name": "reserve_state",
+          "writable": true
+        },
+        {
+          "name": "queue_state",
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "docs": [
+            "payout has to wait."
           ],
           "writable": true
         },
         {
-          "name": "luxor_vault",
-          "docs": [
-            "Treasury vault the LXR come from."
-          ],
+          "name": "sol_treasury_vault",
           "writable": true
         },
         {
-          "name": "treasury_pool",
-          "docs": [
-            "Contributors' claims shrink as LXR leave the treasury vault (as in `purchase`)."
-          ],
+          "name": "wsol_mint"
+        },
+        {
+          "name": "owner_wsol",
           "writable": true
         },
         {
           "name": "authority"
         },
         {
-          "name": "luxor_mint"
-        },
-        {
-          "name": "owner_lxr_token",
+          "name": "bonus_state",
           "writable": true
         },
         {
-          "name": "pool_state"
-        },
-        {
-          "name": "token_0_vault"
-        },
-        {
-          "name": "token_1_vault"
-        },
-        {
-          "name": "observation_state"
+          "name": "bonus_position",
+          "writable": true
         },
         {
           "name": "token_program"
         },
         {
           "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "sol_amount",
+          "type": "u64"
+        },
+        {
+          "name": "ticket_nonce",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "sync_bonus",
@@ -3318,6 +3376,19 @@
   ],
   "accounts": [
     {
+      "name": "AdminDeposit",
+      "discriminator": [
+        164,
+        41,
+        145,
+        198,
+        178,
+        181,
+        43,
+        8
+      ]
+    },
+    {
       "name": "AutoStakeState",
       "discriminator": [
         124,
@@ -3631,6 +3702,54 @@
     }
   ],
   "types": [
+    {
+      "name": "AdminDeposit",
+      "docs": [
+        "The refundable part of the old admin stake account after `claim_admin_stake`.",
+        "",
+        "The SOL stays staked and earns rewards for the owner's wallet as reward shares (`ShareAdjust::shares_in`).",
+        "No LXR are moved, so the treasury and the purchase price stay as they are. After the holding period the",
+        "owner can take any part of it back with `withdraw_admin_deposit`: 100 % of the SOL, paid like every exit",
+        "from the refund reserve, the rest as a refund ticket; the withdrawn reward shares leave with it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "Wallet that owned the admin stake account."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "SOL (lamports) that can still be withdrawn."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "unlock_at",
+            "docs": [
+              "No withdrawal before this time."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "withdrawn",
+            "docs": [
+              "SOL withdrawn so far."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
     {
       "name": "AutoStakeState",
       "docs": [
@@ -5131,6 +5250,40 @@
     },
     {
       "docs": [
+        "The owner took (part of) the admin deposit back."
+      ],
+      "name": "AdminDepositWithdrawn",
+      "type": {
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "sol",
+            "type": "u64"
+          },
+          {
+            "name": "sol_paid_now",
+            "type": "u64"
+          },
+          {
+            "name": "sol_queued",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "Admin deposit still open afterwards."
+            ],
+            "name": "remaining",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "docs": [
         "Emitted by the one-time handover of the old admin stake account."
       ],
       "name": "AdminStakeClaimed",
@@ -5149,7 +5302,7 @@
           },
           {
             "docs": [
-              "SOL that became the wallet's deposit (fully refundable)."
+              "SOL that became reward shares of the wallet and its refundable admin deposit."
             ],
             "name": "to_wallet",
             "type": "u64"
@@ -5159,13 +5312,6 @@
               "Open LXR rewards that were booked to the wallet's position."
             ],
             "name": "lxr_rewards_moved",
-            "type": "u64"
-          },
-          {
-            "docs": [
-              "LXR the wallet received from the treasury for `to_wallet` (pool price)."
-            ],
-            "name": "lxr_received",
             "type": "u64"
           }
         ],
@@ -6398,6 +6544,19 @@
   ],
   "events": [
     {
+      "name": "AdminDepositWithdrawn",
+      "discriminator": [
+        114,
+        143,
+        224,
+        240,
+        51,
+        71,
+        77,
+        198
+      ]
+    },
+    {
       "name": "AdminStakeClaimed",
       "discriminator": [
         87,
@@ -7419,6 +7578,16 @@
       "code": 6094,
       "name": "MissingCodeHash",
       "msg": "An upgrade proposal must declare the code hash and the source commit"
+    },
+    {
+      "code": 6095,
+      "name": "AdminDepositLocked",
+      "msg": "The admin deposit is still in its holding period"
+    },
+    {
+      "code": 6096,
+      "name": "AdminDepositAmount",
+      "msg": "Amount must be between 1 and the admin deposit still open"
     }
   ]
 }

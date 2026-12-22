@@ -125,3 +125,4 @@ pub const EXIT_SURPLUS_BUYBACK_BPS: u64 = 5_000; // 50 %
 pub const MIN_PREMIUM_BPS: u128 = 100; // 1 %
 /// PDA seed of the LXR waiting line in front of the treasury (token account, authority = AUTH PDA).
 pub const TREASURY_QUEUE_VAULT_SEED: &str = "treasury_queue_vault";
+pub const ADMIN_DEPOSIT_SEED: &str = "admin_deposit";

@@ -203,12 +203,21 @@ pub struct AdminStakeClaimed {
     pub owner: Pubkey,
     /// Shares that became orphan principal and reserve debt.
     pub to_reserve: u64,
-    /// SOL that became the wallet's deposit (fully refundable).
+    /// SOL that became reward shares of the wallet and its refundable admin deposit.
     pub to_wallet: u64,
     /// Open LXR rewards that were booked to the wallet's position.
     pub lxr_rewards_moved: u64,
-    /// LXR the wallet received from the treasury for `to_wallet` (pool price).
-    pub lxr_received: u64,
+}
+
+/// The owner took (part of) the admin deposit back.
+#[event]
+pub struct AdminDepositWithdrawn {
+    pub owner: Pubkey,
+    pub sol: u64,
+    pub sol_paid_now: u64,
+    pub sol_queued: u64,
+    /// Admin deposit still open afterwards.
+    pub remaining: u64,
 }
 
 /// A user added LXR to the treasury.
