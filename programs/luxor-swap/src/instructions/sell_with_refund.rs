@@ -74,11 +74,14 @@ pub struct SellWithRefund<'info> {
     pub user_stake_info: Box<Account<'info, UserStakeInfo>>,
 
     /// Snapshot + lock from `register_position`.
+    /// Refund snapshot. A position from before the upgrade has none yet: it is created here
+    /// (`PositionLock::ensure_legacy`), so no separate registration is needed.
     #[account(
-        mut,
+        init_if_needed,
+        payer = owner,
         seeds = [POSITION_LOCK_SEED.as_bytes(), owner.key().as_ref()],
-        bump = position_lock.bump,
-        constraint = position_lock.owner == owner.key() @ ErrorCode::PositionNotRegistered,
+        bump,
+        space = PositionLock::LEN,
     )]
     pub position_lock: Box<Account<'info, PositionLock>>,
 
@@ -274,13 +277,6 @@ pub fn market_value(lxr: u64, vault_sol: u64, vault_lxr: u64, twap_x32: u128) ->
     u64::try_from(spot.min(twap)).map_err(|_| error!(ErrorCode::MathOverflow))
 }
 
-/// Refundable basis of a position that has no recorded pool price (bought before
-/// the upgrade, or changed by the admin): never above what was paid, never above
-/// the current market value.
-pub fn registered_fair(total_paid: u64, market_value: u64) -> u64 {
-    total_paid.min(market_value)
-}
-
 /// Checks that the vaults and the oracle belong to the pinned pool.
 pub fn check_pool_accounts(pool: &PoolState, vault0: &Pubkey, vault1: &Pubkey, observation: &Pubkey) -> Result<()> {
     require_keys_eq!(pool.token_0_mint, native_mint::ID, ErrorCode::InvalidPoolAccount);
@@ -354,6 +350,7 @@ pub fn sell_with_refund(ctx: Context<SellWithRefund>, lxr_amount: u64, ticket_no
     let stake_info = &mut ctx.accounts.stake_info;
 
     require!(user.blacklisted_sol == 0, ErrorCode::UserBlacklisted);
+    ctx.accounts.position_lock.ensure_legacy(ctx.accounts.owner.key(), ctx.bumps.position_lock, user.base_lxr_holdings, user.total_staked_sol)?;
 
     // --- Lock: the position must be registered, unchanged and rested ---
     let now = Clock::get()?.unix_timestamp;
@@ -721,10 +718,4 @@ mod tests {
         assert!(market_value(amount, sol, 0, twap_same).is_err());
     }
 
-    #[test]
-    fn registered_fair_is_capped_by_paid_and_market() {
-        assert_eq!(registered_fair(1_000, 400), 400); // premium/loss already priced in
-        assert_eq!(registered_fair(1_000, 5_000), 1_000); // never more than paid
-        assert_eq!(registered_fair(0, 5_000), 0);
-    }
 }

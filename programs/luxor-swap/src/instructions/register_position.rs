@@ -1,7 +1,4 @@
 use crate::error::ErrorCode;
-use crate::instructions::sell_with_refund::{
-    check_pool_accounts, fresh_twap, market_value, registered_fair,
-};
 use crate::states::*;
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::TokenAccount;
@@ -50,40 +47,16 @@ pub struct RegisterPosition<'info> {
     pub system_program: Program<'info, System>,
 }
 
+/// Kept for older clients. A position from before the upgrade gets its snapshot automatically on
+/// first use (`PositionLock::ensure_legacy`: `legacy_fair`, no waiting time); this does the same
+/// explicitly. The pool accounts are no longer read.
 pub fn register_position(ctx: Context<RegisterPosition>) -> Result<()> {
     let user = &ctx.accounts.user_stake_info;
     require!(user.base_lxr_holdings > 0 && user.total_staked_sol > 0, ErrorCode::InvalidSellAmount);
     require!(user.blacklisted_sol == 0, ErrorCode::UserBlacklisted);
-
+    let (base, paid) = (user.base_lxr_holdings, user.total_staked_sol);
     let lock = &mut ctx.accounts.position_lock;
-    let unchanged = lock.owner == ctx.accounts.owner.key()
-        && lock.locked_base == user.base_lxr_holdings
-        && lock.locked_sol == user.total_staked_sol;
-    if unchanged {
-        return Ok(());
-    }
-
-    let pool = PoolState::try_deserialize(&mut &ctx.accounts.pool_state.data.borrow()[..])?;
-    check_pool_accounts(
-        &pool,
-        &ctx.accounts.token_0_vault.key(),
-        &ctx.accounts.token_1_vault.key(),
-        &ctx.accounts.observation_state.key(),
-    )?;
-    let now = Clock::get()?.unix_timestamp;
-    let twap = fresh_twap(&ctx.accounts.observation_state, &ctx.accounts.pool_state.key(), now)?;
-    let value = market_value(
-        user.base_lxr_holdings,
-        ctx.accounts.token_0_vault.amount,
-        ctx.accounts.token_1_vault.amount,
-        twap,
-    )?;
-
-    lock.owner = ctx.accounts.owner.key();
-    lock.bump = ctx.bumps.position_lock;
-    lock.locked_base = user.base_lxr_holdings;
-    lock.locked_sol = user.total_staked_sol;
-    lock.fair_sol = registered_fair(user.total_staked_sol, value);
-    lock.registered_at = now;
+    lock.ensure_legacy(ctx.accounts.owner.key(), ctx.bumps.position_lock, base, paid)?;
+    require!(lock.locked_base == base && lock.locked_sol == paid, ErrorCode::PositionChanged);
     Ok(())
 }

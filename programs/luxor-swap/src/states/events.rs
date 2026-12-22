@@ -203,10 +203,12 @@ pub struct AdminStakeClaimed {
     pub owner: Pubkey,
     /// Shares that became orphan principal and reserve debt.
     pub to_reserve: u64,
-    /// Shares that became reward shares of the wallet.
+    /// SOL that became the wallet's deposit (fully refundable).
     pub to_wallet: u64,
     /// Open LXR rewards that were booked to the wallet's position.
     pub lxr_rewards_moved: u64,
+    /// LXR the wallet received from the treasury for `to_wallet` (pool price).
+    pub lxr_received: u64,
 }
 
 /// A user added LXR to the treasury.

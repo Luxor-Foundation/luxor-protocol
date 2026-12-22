@@ -124,11 +124,14 @@ pub struct ExitToTreasury<'info> {
     )]
     pub user_stake_info: Box<Account<'info, UserStakeInfo>>,
 
+    /// Refund snapshot. A position from before the upgrade has none yet: it is created here
+    /// (`PositionLock::ensure_legacy`), so no separate registration is needed.
     #[account(
-        mut,
+        init_if_needed,
+        payer = owner,
         seeds = [POSITION_LOCK_SEED.as_bytes(), owner.key().as_ref()],
-        bump = position_lock.bump,
-        constraint = position_lock.owner == owner.key() @ ErrorCode::PositionNotRegistered,
+        bump,
+        space = PositionLock::LEN,
     )]
     pub position_lock: Box<Account<'info, PositionLock>>,
 
@@ -201,6 +204,7 @@ pub fn exit_to_treasury<'info>(mut ctx: Context<'info, ExitToTreasury<'info>>, l
     let user = &mut ctx.accounts.user_stake_info;
     let stake_info = &mut ctx.accounts.stake_info;
     require!(user.blacklisted_sol == 0, ErrorCode::UserBlacklisted);
+    ctx.accounts.position_lock.ensure_legacy(ctx.accounts.owner.key(), ctx.bumps.position_lock, user.base_lxr_holdings, user.total_staked_sol)?;
 
     // --- Lock: registered, unchanged, rested (same rules as sell_with_refund) ---
     let now = Clock::get()?.unix_timestamp;

@@ -743,6 +743,10 @@
         },
         {
           "name": "position_lock",
+          "docs": [
+            "Refund snapshot. A position from before the upgrade has none yet: it is created here",
+            "(`PositionLock::ensure_legacy`), so no separate registration is needed."
+          ],
           "writable": true
         },
         {
@@ -1005,6 +1009,55 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "position_lock",
+          "docs": [
+            "Refund snapshot of the wallet (a position from before the upgrade gets `legacy_fair` first)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "luxor_vault",
+          "docs": [
+            "Treasury vault the LXR come from."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury_pool",
+          "docs": [
+            "Contributors' claims shrink as LXR leave the treasury vault (as in `purchase`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "authority"
+        },
+        {
+          "name": "luxor_mint"
+        },
+        {
+          "name": "owner_lxr_token",
+          "writable": true
+        },
+        {
+          "name": "pool_state"
+        },
+        {
+          "name": "token_0_vault"
+        },
+        {
+          "name": "token_1_vault"
+        },
+        {
+          "name": "observation_state"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
         }
       ],
       "args": []
@@ -1206,7 +1259,9 @@
         {
           "name": "position_lock",
           "docs": [
-            "Snapshot + lock from `register_position`."
+            "Snapshot + lock from `register_position`.",
+            "Refund snapshot. A position from before the upgrade has none yet: it is created here",
+            "(`PositionLock::ensure_legacy`), so no separate registration is needed."
           ],
           "writable": true
         },
@@ -1374,6 +1429,10 @@
         },
         {
           "name": "position_lock",
+          "docs": [
+            "Refund snapshot. A position from before the upgrade has none yet: it is created here",
+            "(`PositionLock::ensure_legacy`), so no separate registration is needed."
+          ],
           "writable": true
         },
         {
@@ -1883,6 +1942,10 @@
         },
         {
           "name": "position_lock",
+          "docs": [
+            "Refund snapshot. A position from before the upgrade has none yet: it is created here",
+            "(`PositionLock::ensure_legacy`), so no separate registration is needed."
+          ],
           "writable": true
         },
         {
@@ -2644,6 +2707,10 @@
         },
         {
           "name": "position_lock",
+          "docs": [
+            "Refund snapshot. A position from before the upgrade has none yet: it is created here",
+            "(`PositionLock::ensure_legacy`), so no separate registration is needed."
+          ],
           "writable": true
         },
         {
@@ -4301,8 +4368,12 @@
         "Snapshot of a user's position plus the refundable (\"fair\") SOL basis.",
         "",
         "`purchase` keeps it up to date automatically for every buyer that starts",
-        "with an empty position. Positions that existed before the upgrade, or were",
-        "changed by the admin, are (re-)registered with `register_position`.",
+        "with an empty position. A position that existed before the upgrade has no",
+        "snapshot yet: it is created on its first use (purchase, exit, sale, vote)",
+        "with `legacy_fair` as refundable basis and no waiting time (`ensure_legacy`).",
+        "After the upgrade only purchase, sale and exit change a position, and they",
+        "keep the snapshot up to date, so a missing snapshot always means \"from",
+        "before the upgrade\".",
         "",
         "`sell_with_refund` only works on an unchanged snapshot that has rested for",
         "`LOCK_SECS`. Any change of the position (purchase, manual purchase,",
@@ -5078,7 +5149,7 @@
           },
           {
             "docs": [
-              "Shares that became reward shares of the wallet."
+              "SOL that became the wallet's deposit (fully refundable)."
             ],
             "name": "to_wallet",
             "type": "u64"
@@ -5088,6 +5159,13 @@
               "Open LXR rewards that were booked to the wallet's position."
             ],
             "name": "lxr_rewards_moved",
+            "type": "u64"
+          },
+          {
+            "docs": [
+              "LXR the wallet received from the treasury for `to_wallet` (pool price)."
+            ],
+            "name": "lxr_received",
             "type": "u64"
           }
         ],

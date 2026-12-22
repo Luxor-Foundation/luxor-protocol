@@ -8,9 +8,9 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program file | `3c73137527840885f39bf661f05cd1d1fe0284af8508b42e817d2691d4869632` |
-| Code hash (`solana-verify`) | `dd707aad1270d9c58bbc7b00e3f79c315fa989157db5d9a945024d5e15e5ae23` |
-| Size | 1,889,864 bytes |
+| SHA-256 of the program file | `39090f5f5553e32216afdea8f2976dbaf1b71ad5c044a5279a55e0b4bba95a0a` |
+| Code hash (`solana-verify`) | `c9be9eae139260f5a0f7082d4e5e28a6e22f7cd2b995d1d1e2dcac99033c862b` |
+| Size | 1,933,568 bytes |
 | Upgrade authority | `3F2Kg5gkoaXdgEep1eQKjKwKomkX8QrZ6VTF15dyr66B` (the program's own address, staker veto) |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
@@ -19,6 +19,8 @@ built from exactly this code.
 > On devnet the upgrade authority already lies with the program itself: the test admin wallet
 > `7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv` can only propose an upgrade, and the stakers can veto it
 > (see "Upgrades with staker veto" below). Every upgrade can be checked again with the steps below.
+> This version is proposed as devnet upgrade #4 (2026-12-22) and runs once the veto period is over;
+> until then devnet runs the previous version (code hash `dd707aad…e5ae23`, commit `2ddf7b1`).
 > The mainnet program (`LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg`) is built from the same code
 > without the `devnet` feature and is not yet updated to this version.
 
@@ -38,7 +40,9 @@ There is no admin who can move user funds: every maintenance step can be trigger
   are booked for later (a further swap, an executed takeover); the cut part goes to the treasury.
 - **Exit through the treasury** (`exit_to_treasury`, `exit_buyback`, `drain_treasury_queue`): you give your
   LXR back to the treasury and receive the fair basis of your purchase in SOL. The reserve pays what it can
-  right away, the rest is queued as a refund ticket and paid in order. Half of the purchase premium is booked
+  right away, the rest is queued as a refund ticket and paid in order. Positions bought before the refund
+  rules existed need no registration: on first use the program books 99.01 % of the SOL paid for them as their
+  fair basis (paid / 1.01, as if bought with a full treasury, where the premium is 1 %), with no waiting time. Half of the purchase premium is booked
   for an LXR buyback into the treasury, which anyone can trigger in small steps. This is the sale the test
   website uses; it does not sell into the pool.
 - **Swap with USDC or USDT** (`purchase_with_stable`): the stablecoin is swapped for exactly the SOL
@@ -76,6 +80,9 @@ There is no admin who can move user funds: every maintenance step can be trigger
 - **Upgrades with staker veto** (`upgrade_propose`, `upgrade_vote`, `upgrade_execute`, `upgrade_close`,
   `set_purchase_pause`): see the section below.
 - **One-time setup and handover** (`initialise_configs`, `claim_admin_stake`, `register_position`).
+  `claim_admin_stake` hands the shares of the old admin stake account over once: a fixed part goes to the
+  refund reserve, the rest becomes the owner's deposit like a purchase at the pool price (LXR from the
+  treasury, fully refundable after the normal holding period). `register_position` is only kept for older clients.
 - **Devnet test helpers** (`dev_close_legacy`, `dev_seed_admin_stake`): work only in the devnet build.
 
 Thresholds and time limits differ between devnet (short) and mainnet (long); see
@@ -147,8 +154,8 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `3c73137527840885f39bf661f05cd1d1fe0284af8508b42e817d2691d4869632`.
-(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `dd707aad1270d9c58bbc7b00e3f79c315fa989157db5d9a945024d5e15e5ae23`.)
+Both hashes must be `39090f5f5553e32216afdea8f2976dbaf1b71ad5c044a5279a55e0b4bba95a0a`.
+(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `c9be9eae139260f5a0f7082d4e5e28a6e22f7cd2b995d1d1e2dcac99033c862b`.)
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
@@ -158,7 +165,7 @@ can differ in a few bytes because of the toolchain; a Docker-based verified buil
 cargo test --features devnet
 ```
 
-runs the 74 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule, upgrade veto).
+runs the 76 unit tests (share accounting, bonus distribution, curve math, governance rules, partner docking, exit and reserve refill, treasury contribution queue, holding rule, upgrade veto).
 The end-to-end tests run against a local validator with the team's test setup and are not part of
 this repository.
 

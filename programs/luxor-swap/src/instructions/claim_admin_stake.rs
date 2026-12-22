@@ -3,13 +3,20 @@ use crate::error::ErrorCode;
 use crate::states::*;
 use crate::PRECISION;
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
+use crate::instructions::sell_with_refund::{check_pool_accounts, fresh_twap};
+use crate::utils::transfer_from_pool_vault_to_user;
 
 /// One-time handover of the old admin stake account (the shares of blacklisted users) so that the
 /// protocol can work without an admin:
 /// - `ADMIN_STAKE_TO_RESERVE` of the shares become orphan principal and reserve debt (the normal
 ///   `refill_reserve` then moves that stake into the refund reserve),
-/// - the rest become reward shares (`shares_in`) of the wallet that owns the admin stake account,
-///   no deposit, no refund basis, no exit,
+/// - the rest is booked like a purchase at the pool price for the wallet that owns the admin stake
+///   account: that SOL becomes its deposit, it receives the matching LXR from the treasury vault
+///   (pool price, the higher of spot and TWAP, so never more LXR than the market gives) and all of
+///   that SOL is refundable (the stake was paid in full, no protocol premium); the usual holding
+///   lock (`LOCK_SECS`) starts,
 /// - the account's open LXR rewards are booked to that wallet's position.
 /// Only the owner of the admin stake account can sign it. Afterwards the account is empty and the
 /// instruction fails with `NothingToClaim`.
@@ -78,9 +85,66 @@ pub struct ClaimAdminStake<'info> {
         space = BonusPosition::LEN,
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+
+    /// Refund snapshot of the wallet (a position from before the upgrade gets `legacy_fair` first).
+    #[account(
+        init_if_needed,
+        payer = owner,
+        seeds = [POSITION_LOCK_SEED.as_bytes(), owner.key().as_ref()],
+        bump,
+        space = PositionLock::LEN,
+    )]
+    pub position_lock: Box<Account<'info, PositionLock>>,
+
+    /// Treasury vault the LXR come from.
+    #[account(mut, address = global_config.lxr_treasury_vault)]
+    pub luxor_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// Contributors' claims shrink as LXR leave the treasury vault (as in `purchase`).
+    #[account(init_if_needed, payer = owner, seeds = [TREASURY_POOL_SEED.as_bytes()], bump, space = TreasuryPool::LEN)]
+    pub treasury_pool: Box<Account<'info, TreasuryPool>>,
+    /// CHECK: program authority PDA (signs the vault transfer).
+    #[account(seeds = [crate::AUTH_SEED.as_bytes()], bump)]
+    pub authority: UncheckedAccount<'info>,
+    #[account(address = crate::luxor_mint::id())]
+    pub luxor_mint: Box<InterfaceAccount<'info, Mint>>,
+    #[account(
+        init_if_needed,
+        payer = owner,
+        associated_token::mint = luxor_mint,
+        associated_token::authority = owner,
+        associated_token::token_program = token_program,
+    )]
+    pub owner_lxr_token: Box<InterfaceAccount<'info, TokenAccount>>,
+
+    /// CHECK: the pinned LXR/SOL pool (price of the LXR).
+    #[account(address = crate::luxor_pool_state::id())]
+    pub pool_state: UncheckedAccount<'info>,
+    pub token_0_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_1_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// CHECK: oracle of the pool (checked against the pool state).
+    #[account(owner = crate::raydium_cpmm::id() @ ErrorCode::InvalidPoolAccount)]
+    pub observation_state: UncheckedAccount<'info>,
+
+    pub token_program: Interface<'info, TokenInterface>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+}
+
+/// LXR worth `sol` at the pool: the higher of spot and TWAP price, i.e. the fewer LXR.
+pub fn lxr_for_sol(sol: u64, vault_sol: u64, vault_lxr: u64, twap_x32: u128) -> Result<u64> {
+    require!(vault_sol > 0 && twap_x32 > 0, ErrorCode::OracleNotReady);
+    let spot = (sol as u128).checked_mul(vault_lxr as u128).ok_or(ErrorCode::MathOverflow)? / (vault_sol as u128);
+    let twap = ((sol as u128) << 32) / twap_x32;
+    u64::try_from(spot.min(twap)).map_err(|_| error!(ErrorCode::MathOverflow))
 }
 
 pub fn claim_admin_stake(ctx: Context<ClaimAdminStake>) -> Result<()> {
+    // price of the LXR the wallet receives for its part (pinned pool, fresh oracle)
+    let pool = PoolState::try_deserialize(&mut &ctx.accounts.pool_state.data.borrow()[..])?;
+    check_pool_accounts(&pool, &ctx.accounts.token_0_vault.key(), &ctx.accounts.token_1_vault.key(), &ctx.accounts.observation_state.key())?;
+    let now = Clock::get()?.unix_timestamp;
+    let twap = fresh_twap(&ctx.accounts.observation_state, &ctx.accounts.pool_state.key(), now)?;
+    let (vault_sol, vault_lxr) = (ctx.accounts.token_0_vault.amount, ctx.accounts.token_1_vault.amount);
+
     let idx = ctx.accounts.stake_info.reward_per_token_lxr_stored;
     let admin = &mut ctx.accounts.admin_stake_info;
     let user = &mut ctx.accounts.user_stake_info;
@@ -121,7 +185,14 @@ pub fn claim_admin_stake(ctx: Context<ClaimAdminStake>) -> Result<()> {
     let to_wallet = shares - to_reserve;
 
     user.lxr_rewards_pending = user.lxr_rewards_pending.checked_add(moved_lxr).ok_or(ErrorCode::MathOverflow)?;
-    sa.shares_in = sa.shares_in.checked_add(to_wallet).ok_or(ErrorCode::MathOverflow)?;
+    // the wallet's part becomes its deposit, with LXR from the treasury at the pool price, fully refundable
+    let lxr = lxr_for_sol(to_wallet, vault_sol, vault_lxr, twap)?;
+    require_gte!(ctx.accounts.luxor_vault.amount, lxr, ErrorCode::InsufficientLxr);
+    let before = (user.base_lxr_holdings, user.total_staked_sol);
+    user.total_staked_sol = user.total_staked_sol.checked_add(to_wallet).ok_or(ErrorCode::MathOverflow)?;
+    user.base_lxr_holdings = user.base_lxr_holdings.checked_add(lxr).ok_or(ErrorCode::MathOverflow)?;
+    let after = (user.base_lxr_holdings, user.total_staked_sol);
+    ctx.accounts.position_lock.after_purchase(ctx.accounts.owner.key(), ctx.bumps.position_lock, before, after, to_wallet, now)?;
     admin.total_staked_sol = 0;
     admin.lxr_rewards_pending = 0;
     admin.lxr_reward_per_token_completed = idx;
@@ -131,7 +202,20 @@ pub fn claim_admin_stake(ctx: Context<ClaimAdminStake>) -> Result<()> {
     rs.orphan_principal = rs.orphan_principal.checked_add(to_reserve).ok_or(ErrorCode::MathOverflow)?;
     rs.reserve_debt = rs.reserve_debt.checked_add(to_reserve).ok_or(ErrorCode::MathOverflow)?;
 
-    emit!(AdminStakeClaimed { owner: ctx.accounts.owner.key(), to_reserve, to_wallet, lxr_rewards_moved: moved_lxr });
+    ctx.accounts.treasury_pool.ensure_init(ctx.bumps.treasury_pool);
+    ctx.accounts.treasury_pool.on_lxr_sold(lxr, ctx.accounts.luxor_vault.amount);
+    transfer_from_pool_vault_to_user(
+        ctx.accounts.authority.to_account_info(),
+        ctx.accounts.luxor_vault.to_account_info(),
+        ctx.accounts.owner_lxr_token.to_account_info(),
+        ctx.accounts.luxor_mint.to_account_info(),
+        ctx.accounts.token_program.to_account_info(),
+        lxr,
+        ctx.accounts.luxor_mint.decimals,
+        &[&[crate::AUTH_SEED.as_bytes(), &[ctx.bumps.authority]]],
+    )?;
+
+    emit!(AdminStakeClaimed { owner: ctx.accounts.owner.key(), to_reserve, to_wallet, lxr_rewards_moved: moved_lxr, lxr_received: lxr });
     {
         let shares = ctx.accounts.share_adjust.effective_shares(ctx.accounts.user_stake_info.total_staked_sol);
         let u = &ctx.accounts.user_stake_info;
@@ -214,5 +298,24 @@ pub fn dev_close_legacy(ctx: Context<DevCloseLegacy>, kind: u8, owner: Pubkey) -
     {
         let _ = (ctx, kind, owner);
         err!(ErrorCode::NotApproved)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lxr_for_sol_takes_the_higher_price() {
+        // pool 40 SOL / 1,000,000 LXR: spot 25,000 LXR per SOL
+        let (sol, lxr) = (40_000_000_000u64, 1_000_000_000_000u64);
+        // TWAP is the price of 1 LXR in SOL (x32): 40 / 1,000,000
+        let twap = ((sol as u128) << 32) / (lxr as u128);
+        let got = lxr_for_sol(1_000_000_000, sol, lxr, twap).unwrap();
+        assert!(got.abs_diff(25_000_000_000) < 1_000, "{got}");
+        // TWAP twice as high: half the LXR
+        let got2 = lxr_for_sol(1_000_000_000, sol, lxr, twap * 2).unwrap();
+        assert!(got2.abs_diff(12_500_000_000) < 1_000, "{got2}");
+        assert!(lxr_for_sol(1, 0, lxr, twap).is_err());
     }
 }

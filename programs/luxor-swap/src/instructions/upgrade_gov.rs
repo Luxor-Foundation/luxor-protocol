@@ -98,11 +98,14 @@ pub struct UpgradeVoteCast<'info> {
     /// CHECK: read as a ShareAdjust if it exists (seeds pinned).
     #[account(seeds = [SHARE_ADJUST_SEED.as_bytes(), voter.key().as_ref()], bump)]
     pub voter_adjust: UncheckedAccount<'info>,
+    /// Refund snapshot. A position from before the upgrade has none yet: it is created here
+    /// (`PositionLock::ensure_legacy`), so no separate registration is needed.
     #[account(
-        mut,
+        init_if_needed,
+        payer = voter,
         seeds = [POSITION_LOCK_SEED.as_bytes(), voter.key().as_ref()],
-        bump = position_lock.bump,
-        constraint = position_lock.owner == voter.key() @ ErrorCode::PositionNotRegistered,
+        bump,
+        space = PositionLock::LEN,
     )]
     pub position_lock: Box<Account<'info, PositionLock>>,
     #[account(mut, seeds = [UPGRADE_GOV_SEED.as_bytes()], bump = upgrade_gov.bump)]
@@ -129,6 +132,7 @@ pub fn upgrade_vote(ctx: Context<UpgradeVoteCast>, support: bool) -> Result<()> 
         is_active_swapper(vu.total_staked_sol, vu.base_lxr_holdings, shares, MIN_SWAPPED_TO_PROPOSE_BLACKLIST),
         ErrorCode::NotEligible
     );
+    ctx.accounts.position_lock.ensure_legacy(ctx.accounts.voter.key(), ctx.bumps.position_lock, vu.base_lxr_holdings, vu.total_staked_sol)?;
     // only stake that existed before the proposal counts (no buying in to swing the vote)
     let lock = &mut ctx.accounts.position_lock;
     require!(lock.registered_at > 0 && lock.registered_at < g.start_ts, ErrorCode::NotEligible);
