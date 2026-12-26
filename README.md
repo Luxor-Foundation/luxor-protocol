@@ -8,9 +8,9 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program file | `10dbddf62ca0656c1431e5c596793da3836dbd049911babe3626a279070ffed9` |
-| Code hash (`solana-verify`) | `468c66da715d72da1d173052a8405c579084e764252abaadd1e630c67b12000b` |
-| Size | 1,983,176 bytes |
+| SHA-256 of the program file | `79b36a7ba5cc426c30d630cb7c8bed984b911cb1011661b31e6229e1927eb709` |
+| Code hash (`solana-verify`) | `0f363306ce579254fa8bc4391f0550a15561738460ab920120a1b8bbb9128a0a` |
+| Size | 1,983,320 bytes |
 | Upgrade authority | `3F2Kg5gkoaXdgEep1eQKjKwKomkX8QrZ6VTF15dyr66B` (the program's own address, staker veto) |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
@@ -19,8 +19,10 @@ built from exactly this code.
 > On devnet the upgrade authority already lies with the program itself: the test admin wallet
 > `7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv` can only propose an upgrade, and the stakers can veto it
 > (see "Upgrades with staker veto" below). Every upgrade can be checked again with the steps below.
-> This version is proposed as devnet upgrade #5 (2026-12-22) and runs once the veto period is over;
-> until then devnet runs the previous version (code hash `c9be9eae…3c862b`, commit `a6cf52d`).
+> This version runs on devnet since upgrade #6 (2026-12-28);
+> the previous version had code hash `468c66da…12000b` (commit `dc97616`).
+> Change in this version: `withdraw_admin_deposit` now settles the shares a blacklist already handed to
+> voters (as a refunded sale does), so they are no longer counted twice (accounting fix, reported externally).
 > The mainnet program (`LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg`) is built from the same code
 > without the `devnet` feature and is not yet updated to this version.
 
@@ -155,8 +157,8 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `10dbddf62ca0656c1431e5c596793da3836dbd049911babe3626a279070ffed9`.
-(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `468c66da715d72da1d173052a8405c579084e764252abaadd1e630c67b12000b`.)
+Both hashes must be `79b36a7ba5cc426c30d630cb7c8bed984b911cb1011661b31e6229e1927eb709`.
+(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `0f363306ce579254fa8bc4391f0550a15561738460ab920120a1b8bbb9128a0a`.)
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 

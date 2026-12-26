@@ -254,7 +254,9 @@ pub fn withdraw_admin_deposit(ctx: Context<WithdrawAdminDeposit>, sol_amount: u6
             .ok_or(ErrorCode::MathOverflow)?;
         user.lxr_reward_per_token_completed = idx;
     }
-    ctx.accounts.share_adjust.shares_in -= sol_amount;
+    // as after a refunded sale: shares a blacklist already handed to voters leave the divisor with the
+    // withdrawal (`divisor_exempt`), so they are not counted again as ownerless shares
+    let consumed = ctx.accounts.share_adjust.withdraw_deposit(sol_amount);
 
     // --- payout: what the reserve can pay now, the rest waits in the refund queue ---
     let q = &mut ctx.accounts.queue_state;
@@ -285,6 +287,7 @@ pub fn withdraw_admin_deposit(ctx: Context<WithdrawAdminDeposit>, sol_amount: u6
     let rs = &mut ctx.accounts.reserve_state;
     rs.bump = ctx.bumps.reserve_state;
     rs.orphan_principal = rs.orphan_principal.checked_add(sol_amount).ok_or(ErrorCode::MathOverflow)?;
+    rs.divisor_exempt = rs.divisor_exempt.checked_add(consumed).ok_or(ErrorCode::MathOverflow)?;
     rs.reserve_debt = rs.reserve_debt.checked_add(sol_amount).ok_or(ErrorCode::MathOverflow)?;
     rs.total_refunded = rs.total_refunded.checked_add(pay_now).ok_or(ErrorCode::MathOverflow)?;
 

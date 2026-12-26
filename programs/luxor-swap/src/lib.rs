@@ -68,8 +68,9 @@ pub mod usdt_mint {
 
 pub mod admin {
     use anchor_lang::prelude::declare_id;
+    // mainnet: the Squads v4 vault that also holds the upgrade authority (proposals and the purchase pause need the multisig)
     #[cfg(not(feature = "devnet"))]
-    declare_id!("B8VmoTgg2arRfw7qQVTYK9GohYeyMEjaCSW6jVPVBUgV");
+    declare_id!("A9KvLgB1RTybNgW5ptDtpZ95HFHfzUkwQqfSG1BJnaUH");
     #[cfg(feature = "devnet")]
     declare_id!("7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv");
 }

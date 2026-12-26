@@ -48,11 +48,56 @@ impl ShareAdjust {
         self.base_out -= self.base_out.min(lxr_amount);
         consumed
     }
+
+    /// Withdrawal of `amount` from the admin deposit (credited as `shares_in`). Like a refunded sale it first
+    /// uses up what a blacklist handed out, so those shares are not counted a second time as ownerless shares.
+    /// Returns the part whose shares were already handed to voters (to be added to `divisor_exempt`).
+    pub fn withdraw_deposit(&mut self, amount: u64) -> u64 {
+        self.shares_in -= amount;
+        let consumed = self.shares_out.min(amount);
+        self.shares_out -= consumed;
+        consumed
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Reported 2026-12-27: owner with 10 SOL own stake and 80 SOL admin deposit, a voter with 50 SOL, 20 SOL
+    /// orphan principal (divisor 160). A full blacklist moves 90 SOL of shares; the owner then withdraws 80 SOL.
+    /// Active shares plus ownerless shares must still equal the divisor.
+    #[test]
+    fn deposit_withdrawal_after_blacklist_keeps_shares_conserved() {
+        let sol = 1_000_000_000u64;
+        let (owner_staked, voter_staked, divisor) = (10 * sol, 50 * sol, 160 * sol);
+        let mut owner = ShareAdjust { shares_in: 80 * sol, ..Default::default() };
+        let mut voter = ShareAdjust::default();
+        let (mut orphan, mut exempt) = (20 * sol, 0u64);
+        let moved = owner.effective_shares(owner_staked); // everything sold: all shares move
+        owner.shares_out += moved;
+        voter.shares_in += moved;
+        let conserved = |o: &ShareAdjust, v: &ShareAdjust, orphan: u64, exempt: u64| {
+            o.effective_shares(owner_staked) + v.effective_shares(voter_staked) + orphan.saturating_sub(exempt)
+        };
+        assert_eq!(conserved(&owner, &voter, orphan, exempt), divisor);
+        exempt += owner.withdraw_deposit(80 * sol);
+        orphan += 80 * sol;
+        assert_eq!(conserved(&owner, &voter, orphan, exempt), divisor);
+        assert_eq!((owner.shares_in, owner.shares_out, exempt), (0, 10 * sol, 80 * sol));
+    }
+
+    /// Without a blacklist nothing is exempt: the withdrawn shares become ownerless shares.
+    #[test]
+    fn deposit_withdrawal_without_blacklist_exempts_nothing() {
+        let mut a = ShareAdjust { shares_in: 80, ..Default::default() };
+        assert_eq!(a.withdraw_deposit(30), 0);
+        assert_eq!((a.shares_in, a.shares_out), (50, 0));
+        // partial blacklist: only the handed-out part is exempt
+        let mut b = ShareAdjust { shares_in: 80, shares_out: 20, ..Default::default() };
+        assert_eq!(b.withdraw_deposit(50), 20);
+        assert_eq!((b.shares_in, b.shares_out), (30, 0));
+    }
 
     #[test]
     fn handing_on_received_shares_never_creates_shares() {
