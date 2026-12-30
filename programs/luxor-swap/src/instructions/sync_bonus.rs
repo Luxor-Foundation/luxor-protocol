@@ -42,6 +42,9 @@ pub struct SyncBonus<'info> {
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn sync_bonus(ctx: Context<SyncBonus>) -> Result<()> {
@@ -52,5 +55,12 @@ pub fn sync_bonus(ctx: Context<SyncBonus>) -> Result<()> {
     let weight = bonus_weight(user.total_staked_sol, user.base_lxr_holdings, shares, user.blacklisted_sol);
     ctx.accounts.bonus_state.bump = ctx.bumps.bonus_state;
     ctx.accounts.bonus_position.init(ctx.accounts.target.key(), ctx.bumps.bonus_position);
-    ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)
+    ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)?;
+    crate::utils::charge_service_fee(
+        &ctx.accounts.payer.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
+    Ok(())
 }

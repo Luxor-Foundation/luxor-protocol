@@ -223,6 +223,9 @@ pub struct WithdrawAdminDeposit<'info> {
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn withdraw_admin_deposit(ctx: Context<WithdrawAdminDeposit>, sol_amount: u64, ticket_nonce: u64) -> Result<()> {
@@ -328,6 +331,12 @@ pub fn withdraw_admin_deposit(ctx: Context<WithdrawAdminDeposit>, sol_amount: u6
     }
 
     emit!(AdminDepositWithdrawn { owner: ctx.accounts.owner.key(), sol: sol_amount, sol_paid_now: pay_now, sol_queued: queued, remaining });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        pay_now,
+    )?;
     Ok(())
 }
 

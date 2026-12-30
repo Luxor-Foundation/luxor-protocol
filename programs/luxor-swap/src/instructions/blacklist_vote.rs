@@ -108,6 +108,9 @@ pub struct ProposeBlacklist<'info> {
     )]
     pub case: Box<Account<'info, BlacklistCase>>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn propose_blacklist(ctx: Context<ProposeBlacklist>) -> Result<()> {
@@ -171,6 +174,12 @@ pub fn propose_blacklist(ctx: Context<ProposeBlacklist>) -> Result<()> {
     case.moved_shares = 0;
     case.claimed_weight = 0;
     emit!(BlacklistProposed { target: case.target, proposer: case.proposer, case_id: case.case_id, sold_ppm });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.proposer.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
     Ok(())
 }
 
@@ -212,6 +221,9 @@ pub struct VoteBlacklist<'info> {
     )]
     pub vote_record: Box<Account<'info, VoteRecord>>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn vote_blacklist(ctx: Context<VoteBlacklist>, support: bool) -> Result<()> {
@@ -253,6 +265,12 @@ pub fn vote_blacklist(ctx: Context<VoteBlacklist>, support: bool) -> Result<()> 
     let lock = &mut ctx.accounts.position_lock;
     lock.vote_lock_until = lock.vote_lock_until.max(case.exec_after_ts);
     emit!(BlacklistVoted { target: case.target, voter: v.voter, case_id: case.case_id, support, weight });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.voter.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
     Ok(())
 }
 
@@ -512,6 +530,9 @@ pub struct ClaimBlacklistShares<'info> {
         space = BonusPosition::LEN,
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn claim_blacklist_shares(ctx: Context<ClaimBlacklistShares>) -> Result<()> {
@@ -541,5 +562,11 @@ pub fn claim_blacklist_shares(ctx: Context<ClaimBlacklistShares>) -> Result<()> 
         ctx.accounts.bonus_position.init(ctx.accounts.voter.key(), ctx.bumps.bonus_position);
         ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)?;
     }
+    crate::utils::charge_service_fee(
+        &ctx.accounts.voter.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
     Ok(())
 }

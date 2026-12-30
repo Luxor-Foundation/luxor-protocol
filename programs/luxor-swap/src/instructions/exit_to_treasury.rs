@@ -198,6 +198,9 @@ pub struct ExitToTreasury<'info> {
     pub bonus_state: Box<Account<'info, BonusState>>,
     #[account(init_if_needed, payer = owner, seeds = [BONUS_POSITION_SEED.as_bytes(), owner.key().as_ref()], bump, space = BonusPosition::LEN)]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn exit_to_treasury<'info>(mut ctx: Context<'info, ExitToTreasury<'info>>, lxr_amount: u64, ticket_nonce: u64) -> Result<()> {
@@ -385,6 +388,12 @@ pub fn exit_to_treasury<'info>(mut ctx: Context<'info, ExitToTreasury<'info>>, l
         ctx.accounts.bonus_position.init(ctx.accounts.owner.key(), ctx.bumps.bonus_position);
         ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)?;
     }
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        paid_now,
+    )?;
     Ok(())
 }
 

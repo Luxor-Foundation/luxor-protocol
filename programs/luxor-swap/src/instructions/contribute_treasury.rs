@@ -116,6 +116,9 @@ pub struct ContributeTreasury<'info> {
     pub pool_state: UncheckedAccount<'info>,
     pub token_0_vault: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_1_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 /// SOL value of `lxr` at the pool price (vault balances), rounded down.
@@ -229,6 +232,12 @@ pub fn contribute_treasury(ctx: Context<ContributeTreasury>, amount: u64) -> Res
         claim_effective: c.effective(pool.decay_factor, pool.epoch),
         contributed_total: pool.contributed_total,
     });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
     Ok(())
 }
 
@@ -449,6 +458,9 @@ pub struct ClaimProviderRewards<'info> {
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn claim_provider_rewards(ctx: Context<ClaimProviderRewards>) -> Result<()> {
@@ -477,6 +489,12 @@ pub fn claim_provider_rewards(ctx: Context<ClaimProviderRewards>) -> Result<()> 
         &[&[AUTH_SEED.as_bytes(), &[ctx.bumps.authority]]],
     )?;
     emit!(ProviderRewardsClaimed { owner: ctx.accounts.owner.key(), amount: pay });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        pay,
+    )?;
     Ok(())
 }
 

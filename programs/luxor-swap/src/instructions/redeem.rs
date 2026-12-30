@@ -119,6 +119,9 @@ pub struct Redeem<'info> {
         space = BonusPosition::LEN,
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 /// Redeems the caller's accrued LXR rewards and applies forfeiture if their
@@ -225,5 +228,11 @@ pub fn redeem(ctx: Context<Redeem>) -> Result<()> {
         ctx.accounts.bonus_position.init(ctx.accounts.owner.key(), ctx.bumps.bonus_position);
         ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)?;
     }
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
     Ok(())
 }

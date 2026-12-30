@@ -8,9 +8,9 @@ built from exactly this code.
 |---|---|
 | Program ID (devnet) | `5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD` |
 | Program data | `8yPUkTSKzrz1yV8rbfL2qrjaTGAgkdVzjgKxbWMMApAQ` |
-| SHA-256 of the program file | `79b36a7ba5cc426c30d630cb7c8bed984b911cb1011661b31e6229e1927eb709` |
-| Code hash (`solana-verify`) | `0f363306ce579254fa8bc4391f0550a15561738460ab920120a1b8bbb9128a0a` |
-| Size | 1,983,320 bytes |
+| SHA-256 of the program file | `0663d0955ea29ed0312beebb855ae0351bd320e3b054851164a0f080757a0966` |
+| Code hash (`solana-verify`) | `64572e2a247fe463775a9961fc17d3842aec5a96d5f26d8f624be2e9fd1a5536` |
+| Size | 2,014,800 bytes |
 | Upgrade authority | `3F2Kg5gkoaXdgEep1eQKjKwKomkX8QrZ6VTF15dyr66B` (the program's own address, staker veto) |
 | Built with | Anchor 1.2.2, Agave 4.4.2 (`cargo-build-sbf` 4.5.0, platform-tools v1.57, Rust 1.95.0), sBPF v3 |
 | Test website | https://devnet.lxr-network.com |
@@ -19,10 +19,18 @@ built from exactly this code.
 > On devnet the upgrade authority already lies with the program itself: the test admin wallet
 > `7h46oPWPJbQypNmaQ765zyQkFsWA6PifTtQQGeerXzDv` can only propose an upgrade, and the stakers can veto it
 > (see "Upgrades with staker veto" below). Every upgrade can be checked again with the steps below.
-> This version runs on devnet since upgrade #6 (2026-12-28);
-> the previous version had code hash `468c66da…12000b` (commit `dc97616`).
-> Change in this version: `withdraw_admin_deposit` now settles the shares a blacklist already handed to
-> voters (as a refunded sale does), so they are no longer counted twice (accounting fix, reported externally).
+> This version runs on devnet since upgrade #8 (2026-12-29); the previously published version had code hash
+> `0f363306…8a0a` (commit `37e21fc`). Upgrade #7 (2026-12-28, code hash `a5c3d91c…`) added the service fee
+> alone and is contained in this version.
+> Changes in this version:
+> - **Service fee in the program:** 0.25 % of the SOL moved (purchase price, SOL paid out by an exit, a sale
+>   or a claim), or a flat 0.0005 SOL for actions that move no SOL, sent to the fixed fee wallet
+>   `493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh`. The fee never makes an action fail: it is capped at the
+>   SOL the caller has left above rent.
+> - **Price floor for purchases:** `purchase`, `purchase_with_stable` and `partner_deposit` were priced on the
+>   current pool reserves only, so pushing the pool down in the same transaction made the treasury's LXR
+>   cheaper (reported in our own review). If the pool price is more than 3 % below the time-weighted price
+>   (10 minutes, devnet 60 s), they are now priced at that price minus 3 %. New account `observation_state`.
 > The mainnet program (`LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg`) is built from the same code
 > without the `devnet` feature and is not yet updated to this version.
 
@@ -34,7 +42,7 @@ There is no admin who can move user funds: every maintenance step can be trigger
 
 - **Swap with auto-staking** (`purchase`, `stake_deposits`): SOL in, LXR out of the treasury.
   The SOL joins the protocol stake; pending deposits are delegated as soon as they reach 1 SOL.
-  The swap does not move the pool price.
+  The swap does not move the pool price. Its price is never more than 3 % below the time-weighted pool price.
 - **Buybacks** (`buyback`): staking rewards buy LXR in the pool in small steps, limited by a
   time-weighted price check and a share of the pool depth, and the LXR is distributed to reward shares.
 - **Collect rewards** (`redeem`): your share of every buyback. The claim only counts for the LXR
@@ -86,6 +94,8 @@ There is no admin who can move user funds: every maintenance step can be trigger
   refund reserve, the rest stays staked for the owner and is booked as an admin deposit in SOL (no LXR is
   moved). After a holding period (7 days on mainnet) `withdraw_admin_deposit` returns it in full or in parts:
   paid at once from the free reserve, the rest as a refund ticket; the withdrawn SOL stop earning rewards. `register_position` is only kept for older clients.
+- **Service fee** (all user actions): 0.25 % of the SOL moved, or 0.0005 SOL flat, to the fixed fee wallet;
+  capped so that it never blocks an action. Partner deposits pay none.
 - **Devnet test helpers** (`dev_close_legacy`, `dev_seed_admin_stake`): work only in the devnet build.
 
 Thresholds and time limits differ between devnet (short) and mainnet (long); see
@@ -157,8 +167,8 @@ solana program dump -u devnet 5WosqYXzooY9mtUYohfCYwW7T1SAoPikhSDAyMc95QvD oncha
 head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 ```
 
-Both hashes must be `79b36a7ba5cc426c30d630cb7c8bed984b911cb1011661b31e6229e1927eb709`.
-(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `0f363306ce579254fa8bc4391f0550a15561738460ab920120a1b8bbb9128a0a`.)
+Both hashes must be `0663d0955ea29ed0312beebb855ae0351bd320e3b054851164a0f080757a0966`.
+(`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `64572e2a247fe463775a9961fc17d3842aec5a96d5f26d8f624be2e9fd1a5536`.)
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 

@@ -208,6 +208,9 @@ pub struct SellWithRefund<'info> {
         space = BonusPosition::LEN,
     )]
     pub bonus_position: Box<Account<'info, BonusPosition>>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 // ---------------------------------------------------------------------------
@@ -577,6 +580,12 @@ pub fn sell_with_refund(ctx: Context<SellWithRefund>, lxr_amount: u64, ticket_no
         ctx.accounts.bonus_position.init(ctx.accounts.owner.key(), ctx.bumps.bonus_position);
         ctx.accounts.bonus_position.set_weight(&mut ctx.accounts.bonus_state, weight)?;
     }
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        received.saturating_add(refund), // all SOL the seller gets now: pool proceeds and refund
+    )?;
     Ok(())
 }
 

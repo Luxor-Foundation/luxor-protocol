@@ -329,6 +329,11 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -507,6 +512,11 @@
         },
         {
           "name": "token_1_vault"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -658,6 +668,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -713,6 +728,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -762,6 +782,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -946,6 +971,11 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -1107,6 +1137,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -1161,6 +1196,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -1281,6 +1321,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -1443,6 +1488,11 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -1571,6 +1621,11 @@
         {
           "name": "bonus_position",
           "writable": true
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -1848,6 +1903,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": []
@@ -1900,6 +1960,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -2129,6 +2194,9 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "observation_state"
         }
       ],
       "args": []
@@ -2658,6 +2726,17 @@
             "Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full)."
           ],
           "writable": true
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
+        },
+        {
+          "name": "observation_state",
+          "docs": [
+            "its TWAP is the price floor of the purchase, see `guarded_reserves`."
+          ]
         }
       ],
       "args": [
@@ -2781,6 +2860,11 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "fee_wallet",
+          "writable": true,
+          "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
         }
       ],
       "args": [
@@ -3147,6 +3231,17 @@
                 "Waiting line in front of the treasury: forfeited rewards go there (the treasury may be full)."
               ],
               "writable": true
+            },
+            {
+              "name": "fee_wallet",
+              "writable": true,
+              "address": "493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh"
+            },
+            {
+              "name": "observation_state",
+              "docs": [
+                "its TWAP is the price floor of the purchase, see `guarded_reserves`."
+              ]
             }
           ]
         },
@@ -7588,6 +7683,11 @@
       "code": 6096,
       "name": "AdminDepositAmount",
       "msg": "Amount must be between 1 and the admin deposit still open"
+    },
+    {
+      "code": 6097,
+      "name": "InvalidFeeWallet",
+      "msg": "The fee wallet is not the protocol fee wallet"
     }
   ]
 }

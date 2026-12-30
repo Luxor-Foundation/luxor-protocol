@@ -307,4 +307,7 @@ pub enum ErrorCode {
 
     #[msg("Amount must be between 1 and the admin deposit still open")]
     AdminDepositAmount,
+
+    #[msg("The fee wallet is not the protocol fee wallet")]
+    InvalidFeeWallet,
 }

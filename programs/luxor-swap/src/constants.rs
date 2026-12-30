@@ -126,3 +126,11 @@ pub const MIN_PREMIUM_BPS: u128 = 100; // 1 %
 /// PDA seed of the LXR waiting line in front of the treasury (token account, authority = AUTH PDA).
 pub const TREASURY_QUEUE_VAULT_SEED: &str = "treasury_queue_vault";
 pub const ADMIN_DEPOSIT_SEED: &str = "admin_deposit";
+
+// --- Service fee of the protocol ---
+/// Wallet that receives the service fee (changeable only by a program upgrade).
+pub const FEE_WALLET: anchor_lang::prelude::Pubkey = anchor_lang::prelude::Pubkey::from_str_const("493Ju8uvemdtWUTE9ab4myCRimgMonAfjNtNCBihmXPh");
+/// 0.25 % of the SOL an action moves (purchase, refund paid out, payouts, reserve top-up).
+pub const SERVICE_FEE_BPS: u64 = 25;
+/// Flat fee of actions that move no SOL (rewards, contributions, votes, registration).
+pub const SERVICE_FEE_FLAT: u64 = 500_000;

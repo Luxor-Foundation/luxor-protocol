@@ -55,6 +55,9 @@ pub struct ClaimRefundTicket<'info> {
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn claim_refund_ticket<'info>(ctx: Context<'info, ClaimRefundTicket<'info>>) -> Result<()> {
@@ -98,6 +101,12 @@ pub fn claim_refund_ticket<'info>(ctx: Context<'info, ClaimRefundTicket<'info>>)
     if remaining == 0 {
         ctx.accounts.ticket.close(ctx.accounts.owner.to_account_info())?;
     }
+    crate::utils::charge_service_fee(
+        &ctx.accounts.caller.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        amount,
+    )?;
     Ok(())
 }
 
@@ -136,6 +145,9 @@ pub struct TopUpReserve<'info> {
 
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn top_up_reserve(ctx: Context<TopUpReserve>, amount: u64) -> Result<()> {
@@ -157,6 +169,12 @@ pub fn top_up_reserve(ctx: Context<TopUpReserve>, amount: u64) -> Result<()> {
     rs.bump = ctx.bumps.reserve_state;
     rs.reserve_debt = rs.reserve_debt.saturating_sub(amount);
     emit!(ReserveToppedUp { donor: ctx.accounts.donor.key(), amount, released_to_queue: released });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.donor.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        amount,
+    )?;
     Ok(())
 }
 

@@ -119,6 +119,9 @@ pub struct UpgradeVoteCast<'info> {
     )]
     pub vote_record: Box<Account<'info, UpgradeVote>>,
     pub system_program: Program<'info, System>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
 }
 
 pub fn upgrade_vote(ctx: Context<UpgradeVoteCast>, support: bool) -> Result<()> {
@@ -154,6 +157,12 @@ pub fn upgrade_vote(ctx: Context<UpgradeVoteCast>, support: bool) -> Result<()> 
     v.weight = weight;
     v.support = support;
     emit!(UpgradeVoted { proposal_id: g.proposal_id, voter: v.voter, support, weight });
+    crate::utils::charge_service_fee(
+        &ctx.accounts.voter.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        0,
+    )?;
     Ok(())
 }
 

@@ -275,6 +275,9 @@ pub struct PartnerDeposit<'info> {
     pub luxor_mint: Box<InterfaceAccount<'info, Mint>>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
+    /// CHECK: Raydium observation of the LXR pool (key checked against the pool state): TWAP price floor.
+    #[account(owner = crate::raydium_cpmm::id() @ ErrorCode::InvalidPoolAccount)]
+    pub observation_state: UncheckedAccount<'info>,
 }
 
 pub fn partner_deposit(ctx: Context<PartnerDeposit>) -> Result<()> {
@@ -297,6 +300,17 @@ pub fn partner_deposit(ctx: Context<PartnerDeposit>) -> Result<()> {
         ctx.accounts.token_0_vault.amount,
         ctx.accounts.token_1_vault.amount,
     )?;
+    // same oracle floor as a purchase: a pool pushed down in this transaction does not make the LXR cheaper
+    require_keys_eq!(pool.observation_key, ctx.accounts.observation_state.key(), ErrorCode::InvalidPoolAccount);
+    let twap = crate::instructions::sell_with_refund::twap_token1_price_x32(
+        &ctx.accounts.observation_state.data.borrow(),
+        &ctx.accounts.pool_state.key(),
+        crate::instructions::purchase::PURCHASE_TWAP_WINDOW_SECS,
+    )
+    .ok()
+    .map(|(p, _)| p);
+    let (total_input_token_amount, total_output_token_amount) =
+        crate::instructions::purchase::guarded_reserves(total_input_token_amount, total_output_token_amount, twap)?;
     let lxr_out = CurveCalculator::swap_base_input(
         u128::from(amount),
         u128::from(total_input_token_amount),

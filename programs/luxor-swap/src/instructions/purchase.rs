@@ -235,6 +235,14 @@ pub struct Purchase<'info> {
         token::token_program = token_program,
     )]
     pub treasury_queue_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// CHECK: protocol fee wallet (fixed address), receives the service fee
+    #[account(mut, address = crate::constants::FEE_WALLET @ crate::error::ErrorCode::InvalidFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
+
+    /// CHECK: Raydium observation of the LXR pool (key checked against the pool state in the quote):
+    /// its TWAP is the price floor of the purchase, see `guarded_reserves`.
+    #[account(owner = crate::raydium_cpmm::id() @ ErrorCode::InvalidPoolAccount)]
+    pub observation_state: UncheckedAccount<'info>,
 }
 
 /// Purchase LXR with SOL and immediately delegate the deposited SOL as stake.
@@ -520,6 +528,12 @@ pub fn purchase<'info>(mut ctx: Context<'info, Purchase<'info>>, lxr_to_purchase
             q.exit(ctx.program_id)?;
         }
     }
+    crate::utils::charge_service_fee(
+        &ctx.accounts.owner.to_account_info(),
+        &ctx.accounts.fee_wallet.to_account_info(),
+        &ctx.accounts.system_program.to_account_info(),
+        total_sol_needed,
+    )?;
     Ok(())
 }
 
@@ -581,6 +595,18 @@ pub fn quote_purchase(a: &Purchase, lxr_to_purchase: u64) -> Result<(u64, u64)> 
         a.token_0_vault.amount,
         a.token_1_vault.amount,
     )?;
+    // Price floor from the oracle: a pool pushed down inside the same transaction (sell LXR, buy from the
+    // treasury, buy back) must not make the treasury's LXR cheaper.
+    require_keys_eq!(pool_state.observation_key, a.observation_state.key(), ErrorCode::InvalidPoolAccount);
+    let twap = crate::instructions::sell_with_refund::twap_token1_price_x32(
+        &a.observation_state.data.borrow(),
+        &a.pool_state.key(),
+        PURCHASE_TWAP_WINDOW_SECS,
+    )
+    .ok()
+    .map(|(p, _)| p);
+    let (total_input_token_amount, total_output_token_amount) =
+        guarded_reserves(total_input_token_amount, total_output_token_amount, twap)?;
 
     // Constant-product before swap (sanity/invariant check).
     let constant_before = u128::from(total_input_token_amount)
@@ -644,6 +670,35 @@ pub fn quote_purchase(a: &Purchase, lxr_to_purchase: u64) -> Result<(u64, u64)> 
     Ok((total_sol_needed, fair_sol))
 }
 
+/// TWAP window of the purchase price floor. Raydium keeps 100 observations at least 15 s apart (about
+/// 25 minutes), so the floor uses a window that is always available on a pool older than that.
+#[cfg(not(feature = "devnet"))]
+pub const PURCHASE_TWAP_WINDOW_SECS: u64 = 600;
+#[cfg(feature = "devnet")]
+pub const PURCHASE_TWAP_WINDOW_SECS: u64 = 60;
+
+/// Reserves (SOL, LXR) the purchase is priced on. If the pool price is more than `MAX_DEVIATION_BPS`
+/// below the TWAP, the purchase is priced on virtual reserves with the same constant product at
+/// TWAP × (1 − 3 %), so pushing the pool down gains at most 3 %. Above that, the real reserves (a
+/// higher pool price only costs the buyer). Without oracle history (a brand-new pool) the real reserves.
+pub fn guarded_reserves(sol: u64, lxr: u64, twap_x32: Option<u128>) -> Result<(u64, u64)> {
+    let Some(twap) = twap_x32 else { return Ok((sol, lxr)) };
+    require_gt!(lxr, 0, ErrorCode::ZeroTradingTokens);
+    let bps = crate::constants::BPS_DENOMINATOR;
+    let floor_x32 = twap * (bps - crate::instructions::sell_with_refund::MAX_DEVIATION_BPS) / bps;
+    let spot_x32 = ((sol as u128) << 32) / lxr as u128;
+    if spot_x32 >= floor_x32 || floor_x32 == 0 {
+        return Ok((sol, lxr));
+    }
+    let k = sol as u128 * lxr as u128;
+    let r0 = crate::instructions::buyback::isqrt(k.checked_mul(floor_x32).ok_or(ErrorCode::MathOverflow)? >> 32).max(1);
+    let r1 = (k / r0).max(1);
+    Ok((
+        u64::try_from(r0).map_err(|_| error!(ErrorCode::MathOverflow))?,
+        u64::try_from(r1).map_err(|_| error!(ErrorCode::MathOverflow))?,
+    ))
+}
+
 pub fn load_stake_state(ai: &AccountInfo) -> Result<StakeStateV2> {
 
     // 2) Must exist (lamports > 0) and have data
@@ -655,4 +710,40 @@ pub fn load_stake_state(ai: &AccountInfo) -> Result<StakeStateV2> {
         .map_err(|_| error!(ErrorCode::InvalidStakeAccountData))?;
 
     Ok(state)
+}
+#[cfg(test)]
+mod guard_tests {
+    use super::guarded_reserves;
+
+    const SOL: u64 = 1_000_000_000;
+    const LXR: u64 = 1_000_000_000;
+    fn price_x32(sol: u64, lxr: u64) -> u128 { ((sol as u128) << 32) / lxr as u128 }
+
+    #[test]
+    fn untouched_pool_uses_real_reserves() {
+        let (s, l) = (19 * SOL, 1_700_000 * LXR);
+        let twap = price_x32(s, l);
+        assert_eq!(guarded_reserves(s, l, Some(twap)).unwrap(), (s, l));
+        assert_eq!(guarded_reserves(s, l, None).unwrap(), (s, l)); // no oracle history: real reserves
+        // pool above the TWAP (someone bought): real reserves, the buyer pays more
+        assert_eq!(guarded_reserves(s, l, Some(twap / 2)).unwrap(), (s, l));
+        // within the 3 % band: real reserves
+        let twap_2pct = twap * 10_000 / 9_800;
+        assert_eq!(guarded_reserves(s, l, Some(twap_2pct)).unwrap(), (s, l));
+    }
+
+    #[test]
+    fn pushed_down_pool_is_priced_at_twap_minus_3_percent() {
+        let (s, l) = (19 * SOL, 1_700_000 * LXR);
+        let twap = price_x32(s, l);
+        // attacker sells 600,000 LXR into the pool first: price about -46 %
+        let (s2, l2) = (s - (s as u128 * 600_000 / 2_300_000) as u64, 2_300_000 * LXR);
+        let (r0, r1) = guarded_reserves(s2, l2, Some(twap)).unwrap();
+        let p = price_x32(r0, r1);
+        let floor = twap * 9_700 / 10_000;
+        assert!(p * 1000 >= floor * 999 && p * 1000 <= floor * 1001, "priced at TWAP - 3 %: {p} vs {floor}");
+        // same constant product (within rounding), so the curve shape is unchanged
+        let k = s2 as u128 * l2 as u128;
+        assert!((r0 as u128 * r1 as u128) <= k && (r0 as u128 * r1 as u128) * 1_000_001 / 1_000_000 >= k);
+    }
 }
