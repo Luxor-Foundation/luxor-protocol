@@ -1,8 +1,28 @@
-# LXR Protocol – Solana program (devnet test version)
+# LXR Protocol – Solana program
 
-This repository holds the source code of the LXR Protocol smart contract that runs on **Solana devnet**
-for the public test. It is published so that anyone can read it and check that the program on devnet was
-built from exactly this code.
+This repository holds the source code of the LXR Protocol smart contract. The same code runs on **Solana
+mainnet** and, built with the `devnet` feature, on **Solana devnet** for the public test. It is published so
+that anyone can read it and check that both programs were built from exactly this code.
+
+## Mainnet
+
+| | |
+|---|---|
+| Program ID (mainnet) | `LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg` |
+| Program data | `uikXErSNB9Rxzzonk4B55esTXXd6o2V47CyV7PNyMbh` |
+| SHA-256 of the program file | `e90c107fd32533643cdfed34f4e88a73c7d97976ed6d871cb9d8acba1079db0b` |
+| Code hash (`solana-verify`) | `5221e14a77648276847910ade700a1207cb6bc7eaff7dac0a8c492c513edb811` |
+| Size | 2,009,480 bytes |
+| Upgrade authority | `A9KvLgB1RTybNgW5ptDtpZ95HFHfzUkwQqfSG1BJnaUH` (vault of a Squads multisig, 2 of 3 signatures) |
+| Built with | same toolchain as devnet (see below), without the `devnet` feature |
+| Website | https://lxr-network.com |
+
+> **Status: live on mainnet since 2026-12-30, not independently audited.** The mainnet program was updated
+> to this code with a Squads multisig upgrade (transaction #15) on 2026-12-30. The upgrade authority still lies
+> with the multisig; handing it to the program itself (staker veto, as on devnet) is planned.
+> Only use money you can afford to lose.
+
+## Devnet
 
 | | |
 |---|---|
@@ -32,7 +52,7 @@ built from exactly this code.
 >   cheaper (reported in our own review). If the pool price is more than 3 % below the time-weighted price
 >   (10 minutes, devnet 60 s), they are now priced at that price minus 3 %. New account `observation_state`.
 > The mainnet program (`LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg`) is built from the same code
-> without the `devnet` feature and is not yet updated to this version.
+> without the `devnet` feature and runs this version since 2026-12-30 (see "Mainnet" above).
 
 ## What the program does
 
@@ -148,7 +168,7 @@ programs/luxor-swap/src/
 idl/luxor_swap.json Anchor IDL of the devnet program (interface for clients)
 ```
 
-## Build it yourself and compare with devnet
+## Build it yourself and compare with devnet and mainnet
 
 You need the Agave 4.4.2 release (it contains `cargo-build-sbf` 4.5.0 and downloads platform-tools v1.57
 on first use) and the `solana` CLI.
@@ -169,6 +189,19 @@ head -c $(wc -c < target/deploy/luxor_swap.so) onchain.so | shasum -a 256
 
 Both hashes must be `0663d0955ea29ed0312beebb855ae0351bd320e3b054851164a0f080757a0966`.
 (`solana-verify get-executable-hash` and `get-program-hash` ignore trailing zero bytes and give `64572e2a247fe463775a9961fc17d3842aec5a96d5f26d8f624be2e9fd1a5536`.)
+For **mainnet**, build without the feature and compare with the mainnet program:
+
+```bash
+cd programs/luxor-swap
+cargo build-sbf --sbf-out-dir ../../target/deploy-mainnet
+cd ../..
+solana-verify get-executable-hash target/deploy-mainnet/luxor_swap.so
+solana-verify get-program-hash LuxnEkqEwYi9VGxGd5oyc7ddHHYCEhnq42ZrGeYfzgg --url mainnet-beta
+```
+
+Both must give `5221e14a77648276847910ade700a1207cb6bc7eaff7dac0a8c492c513edb811`
+(SHA-256 of the file: `e90c107fd32533643cdfed34f4e88a73c7d97976ed6d871cb9d8acba1079db0b`).
+
 We checked this on macOS (Apple Silicon) from a clean copy of this repository. Builds on other systems
 can differ in a few bytes because of the toolchain; a Docker-based verified build is planned.
 
