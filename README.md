@@ -13,13 +13,16 @@ that anyone can read it and check that both programs were built from exactly thi
 | SHA-256 of the program file | `e90c107fd32533643cdfed34f4e88a73c7d97976ed6d871cb9d8acba1079db0b` |
 | Code hash (`solana-verify`) | `5221e14a77648276847910ade700a1207cb6bc7eaff7dac0a8c492c513edb811` |
 | Size | 2,009,480 bytes |
-| Upgrade authority | `A9KvLgB1RTybNgW5ptDtpZ95HFHfzUkwQqfSG1BJnaUH` (vault of a Squads multisig, 2 of 3 signatures) |
+| Upgrade authority | `FeyEDwdDYQvPoQyKztU9N2rtub2gkGMDZV55E6PVL9df` (the program's own address, staker veto) |
+| Program admin | `A9KvLgB1RTybNgW5ptDtpZ95HFHfzUkwQqfSG1BJnaUH` (vault of a Squads multisig, 2 of 3 signatures): can only propose upgrades and pause new purchases |
 | Built with | same toolchain as devnet (see below), without the `devnet` feature |
 | Website | https://lxr-network.com |
 
 > **Status: live on mainnet since 2026-12-30, not independently audited.** The mainnet program was updated
-> to this code with a Squads multisig upgrade (transaction #15) on 2026-12-30. The upgrade authority still lies
-> with the multisig; handing it to the program itself (staker veto, as on devnet) is planned.
+> to this code with a Squads multisig upgrade (transaction #15) on 2026-12-30. Since 2026-12-31 (Squads transaction #16)
+> the upgrade authority lies with the program itself: an upgrade must be proposed with its code hash and a 1 SOL
+> bond, and eligible stakers can veto it for 7 days (see "Upgrades with staker veto" below). Nobody can change the
+> program directly any more.
 > Only use money you can afford to lose.
 
 ## Devnet
